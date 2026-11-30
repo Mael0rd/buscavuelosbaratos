@@ -47,3 +47,13 @@ def test_solo_se_indexan_las_que_dicen_algo_propio(monkeypatch):
     assert "Estados Unidos" in by[("CR", "PR")]["note"]
     assert not by[("CR", "PE")]["indexable"]                    # solo el dato de la base: noindex
     assert by[("CR", "CO")]["indexable"]                        # ya trajo clics: se mantiene
+
+
+def test_pagina_que_ya_existio_no_desaparece(monkeypatch):
+    monkeypatch.setattr(visas, "_download", lambda name: None)
+    rows = [r for r in ROWS if r["d"] != "MAD"]                 # esta semana no hay vuelos a Madrid
+    pps, pairs, _ = visas.build(CFG, rows, ORIGINS, {"costa-rica": {"ES": "España"}})
+    es = next(x for x in pairs if x["pp"]["passport"] == "CR" and x["dest"] == "ES")
+    assert es["flights"] == [] and es["url"] == "/visas/costarricenses/espana"
+    cr = next(p for p in pps if p["passport"] == "CR")
+    assert next(i for i in cr["items"] if i["cc"] == "es")["has_page"]

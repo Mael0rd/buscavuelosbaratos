@@ -174,8 +174,13 @@ def fmt_date(iso: str) -> str:
     return f"{int(d)} de {MONTHS[int(m) - 1]} de {y}"
 
 
-def build(cfg: dict, xp_rows: list[dict], origins: list[dict]) -> tuple[list, list, str]:
-    """(páginas por pasaporte, páginas pasaporte-destino, fecha de los datos)."""
+def build(cfg: dict, xp_rows: list[dict], origins: list[dict],
+          known: dict | None = None) -> tuple[list, list, str]:
+    """(páginas por pasaporte, páginas pasaporte-destino, fecha de los datos).
+
+    `known` = {país de origen: {ISO destino: nombre}} de páginas que ya existieron: se siguen
+    publicando aunque esta semana no haya vuelos (una página que desaparece es un 404 para Google)."""
+    known = known or {}
     data, updated = load()
     nm = names()
     by_cc_name = {}  # nombre del país en las rutas ("EE. UU.") → ISO
@@ -202,7 +207,7 @@ def build(cfg: dict, xp_rows: list[dict], origins: list[dict]) -> tuple[list, li
                 continue
             e = entry(rec)
             items.append({"cc": dest.lower(), "name": nm.get(dest, dest), "slug": slugify(nm.get(dest, dest)),
-                          **e, "has_page": dest in flights_to and SAME_RULES.get(dest) not in (own, pp),
+                          **e, "has_page": (dest in flights_to or dest in known.get(cid, {})) and SAME_RULES.get(dest) not in (own, pp),
                           "from": flights_to[dest][0]["p"] if dest in flights_to else None})
         items.sort(key=lambda x: x["name"])
         counts = {k: sum(1 for x in items if x["key"] == k) for k in ORDER}
@@ -223,14 +228,15 @@ def build(cfg: dict, xp_rows: list[dict], origins: list[dict]) -> tuple[list, li
               "counts": counts, "easy": easy, "total": len(items), "cheap": cheap[:8], "updated": updated}
         pg["faq"] = passport_faq(pg)
         passports.append(pg)
-        for dest, rs in flights_to.items():
+        dests = {**{d: [] for d in known.get(cid, {})}, **flights_to}
+        for dest, rs in dests.items():
             if dest in (own, pp) or SAME_RULES.get(dest) in (own, pp):  # vuelos "nacionales"
                 continue
             rec = reqs.get(dest) or reqs.get(SAME_RULES.get(dest, ""))
             if not rec:
                 continue  # sin datos para ese destino: mejor no publicar una respuesta inventada
             e = entry(rec)
-            dname = nm.get(dest) or rs[0]["c"] or dest
+            dname = nm.get(dest) or (rs[0]["c"] if rs else known.get(cid, {}).get(dest)) or dest
             rule = SAME_RULES.get(dest, dest)  # Puerto Rico usa las reglas (y la fuente) de EE. UU.
             off = OFFICIAL.get(rule) or (SCHENGEN_OFFICIAL if rule in SCHENGEN else None)
             note = _note(pp, rule, e["key"])
@@ -241,7 +247,7 @@ def build(cfg: dict, xp_rows: list[dict], origins: list[dict]) -> tuple[list, li
                     # Solo se indexan las que dicen algo propio (nota o fuente oficial del destino);
                     # el resto existe para los visitantes, pero sería "contenido a escala" para Google.
                     "indexable": bool(note or off) or f"/visas/{slug}/{slugify(dname)}" in keep,
-                    "region": geo.region(rs[0]["c"]), "updated": updated,
+                    "region": geo.region(rs[0]["c"] if rs else dname), "updated": updated, "cid": cid,
                     "url": f"/visas/{slug}/{slugify(dname)}"}
             pair["faq"] = pair_faq(pair)
             pairs.append(pair)

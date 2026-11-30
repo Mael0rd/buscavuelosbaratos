@@ -87,7 +87,7 @@ seo:
   route_index_start: 2026-12-01
   route_index_initial: 40
   route_index_per_week: 20
-  redirect_days: 90      # ofertas terminadas: redirigir su URL a la página de la ruta durante 90 días
+  stub_days: 365        # ofertas terminadas: su URL manda a la página de la ruta durante 1 año (nunca 404)
   # Páginas de visa que ya recibieron clics desde Google (Search Console, 23-oct a 29-nov-2026):
   # siguen indexables aunque no tengan nota propia.
   visa_keep:

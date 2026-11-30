@@ -95,6 +95,36 @@ def page_changes(conn, page_hash: dict) -> dict:
     return {p: c for p, _, c in rows}
 
 
+def sticky(conn, kind: str, key: str, ok: bool) -> bool:
+    """Una vez indexable, se queda indexable: evita que una página entre y salga del índice
+    (y del sitemap) cada vez que sus datos rozan el umbral."""
+    conn.execute("CREATE TABLE IF NOT EXISTS index_sticky (kind TEXT, key TEXT, PRIMARY KEY (kind, key))")
+    if ok:
+        conn.execute("INSERT OR IGNORE INTO index_sticky VALUES (?, ?)", (kind, key))
+        return True
+    return conn.execute("SELECT 1 FROM index_sticky WHERE kind = ? AND key = ?", (kind, key)).fetchone() is not None
+
+
+def stub_missing(conn, page_hash: dict, domain: str) -> int:
+    """Páginas que existieron y hoy no se generan: página mínima que manda a su sección, nunca un 404."""
+    n = 0
+    for (path,) in conn.execute("SELECT path FROM page_mod"):
+        if path in page_hash or path == "/" or path.startswith("/oferta/") or not path.startswith("/"):
+            continue
+        f = SITE_DIR / (path.lstrip("/") + ".html")
+        if f.exists():
+            continue
+        target = path.rsplit("/", 1)[0] or "/"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
+                     '<meta name="robots" content="noindex, follow">'
+                     f'<link rel="canonical" href="https://{domain}{target}"><meta http-equiv="refresh" content="0; url={target}">'
+                     f'<title>Página movida</title></head><body><p><a href="{target}">Ir a la página</a>.</p></body></html>',
+                     encoding="utf-8")
+        n += 1
+    return n
+
+
 def build(conn, cfg: dict, ref=None) -> int:
     env = Environment(loader=FileSystemLoader(TEMPLATES_DIR),
                       autoescape=select_autoescape(["html"]))
@@ -240,7 +270,8 @@ def build(conn, cfg: dict, ref=None) -> int:
                      + (f" · {h['dest_country']}" if h["dest_country"] else ""),
                      tone=h["tone"])
         # Indexable solo con datos de varias ciudades (≥5) o una oferta y ≥3 ciudades; el resto, noindex
-        h["indexable"] = not h.get("stale") and (len(h["origins"]) >= 5 or bool(h["deals"]) and len(h["origins"]) >= 3)
+        h["indexable"] = not h.get("stale") and sticky(conn, "destino", h["dest_slug"],
+                                                       len(h["origins"]) >= 5 or bool(h["deals"]) and len(h["origins"]) >= 3)
         write(f"destino/{h['dest_slug']}.html", "destination.html", dest=h, deals=h["deals"], og=h["og"],
               noindex=not h["indexable"])
     for d in deals + ended:
@@ -255,7 +286,14 @@ def build(conn, cfg: dict, ref=None) -> int:
     # Datos del explorador y de visas (las páginas de ruta enlazan a "¿Necesitas visa?")
     xp_rows = explorer.items(conn, cfg, origins, route_pages, deals, dest_slug,
                              lambda code: card_image(photos.get(code, ""))[0], set(destinations))
-    vi_passports, vi_pairs, vi_date = visas.build(cfg, xp_rows, origins)
+    conn.execute("CREATE TABLE IF NOT EXISTS visa_pages (country TEXT, dest TEXT, name TEXT, PRIMARY KEY (country, dest))")
+    vi_known = {}
+    for r in conn.execute("SELECT country, dest, name FROM visa_pages"):
+        vi_known.setdefault(r[0], {})[r[1]] = r[2]
+    vi_passports, vi_pairs, vi_date = visas.build(cfg, xp_rows, origins, vi_known)
+    conn.executemany("INSERT OR IGNORE INTO visa_pages VALUES (?, ?, ?)",
+                     [(v["cid"], v["dest"], v["dname"]) for v in vi_pairs])
+    conn.commit()
     visa_of = {(v["pp"]["id"], v["dest"]): v for v in vi_pairs}
     visa_by_route = {(r["o"], r["d"]): visa_of.get((origin_country.get(r["o"]), r["cc"].upper()))
                      for r in xp_rows if r["cc"]}
@@ -325,6 +363,8 @@ def build(conn, cfg: dict, ref=None) -> int:
     # ¿Cuándo viajar? Mejor época por precio y clima (por destino y por mes)
     clima.ensure(conn, ref, [x["d"] for x in sorted(xp_rows, key=lambda x: x["p"]) if x["ds"]])
     cv_pages = temporada.build(xp_rows, clima.load(conn), cfg.get("origin_names", {}), today_d)
+    for t in cv_pages:
+        t["indexable"] = sticky(conn, "cuando", t["url"], t["indexable"])
     cv_months = temporada.month_pages(cv_pages, today_d)
     cv_ctx = {"cv_months": cv_months}
     (SITE_DIR / "cuando-viajar").mkdir(exist_ok=True)
@@ -393,22 +433,32 @@ def build(conn, cfg: dict, ref=None) -> int:
     write("404.html", "404.html", page_path=None)
 
     # Ofertas que ya no tienen página: su URL redirige (301) a la página de la ruta o del país.
-    # Cloudflare Pages lee el archivo _redirects (máx. 2.000 reglas estáticas).
+    # Cloudflare Pages lee como máximo 2.000 reglas de _redirects: las más nuevas van ahí y,
+    # para que ninguna dé 404 (ya pasó al superar el tope), cada oferta vieja deja además una
+    # página mínima que manda al visitante a su ruta (noindex + canonical + meta refresh).
     live = {d["slug"] for d in deals + ended}
-    redirects = []
+    redirects, stubs = [], []
     for x in conn.execute(
             """SELECT slug, origin, destination, country FROM deals
                WHERE published_at >= datetime('now', ?) ORDER BY published_at DESC""",
-            (f"-{seo.get('redirect_days', 90)} days",)).fetchall():
+            (f"-{seo.get('stub_days', 365)} days",)).fetchall():
         if x["slug"] in live:
             continue
         rs = slug_of_route.get((x["origin"], x["destination"]))
         target = f"/vuelos/{rs}" if rs else f"/pais/{x['country']}"
         redirects.append(f"/oferta/{x['slug']} {target} 301")
-        redirects.append(f"/oferta/{x['slug']}.html {target} 301")
+        stubs.append((x["slug"], target))
+    for slug, target in stubs:
+        (SITE_DIR / "oferta" / f"{slug}.html").write_text(
+            '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
+            '<meta name="robots" content="noindex, follow">'
+            f'<link rel="canonical" href="https://{cfg["site"]["domain"]}{target}"><meta http-equiv="refresh" content="0; url={target}">'
+            f'<title>Oferta terminada</title></head><body><p>Esta oferta terminó. '
+            f'<a href="{target}">Ver precios actuales de la ruta</a>.</p></body></html>', encoding="utf-8")
     for f in fe_all[fe_years[0]]:  # feriados del año anterior: a la página del año actual
         redirects.insert(0, f"/feriados/{f['id']}-{fe_years[0] - 1} /feriados/{f['slug']} 301")
-    (SITE_DIR / "_redirects").write_text("\n".join(redirects[:1900]) + ("\n" if redirects else ""))
+    redirects = redirects[:1900]
+    (SITE_DIR / "_redirects").write_text("\n".join(redirects) + ("\n" if redirects else ""))
 
     # Sitemap: solo páginas permanentes e indexables. Las /oferta/ duran horas o días
     # (gastarían rastreo); Google las descubre igual por los enlaces internos.
@@ -432,6 +482,7 @@ def build(conn, cfg: dict, ref=None) -> int:
     # lastmod = día en que el contenido de la página cambió de verdad (no "hoy" en cada corrida:
     # Google deja de creerle al sitemap si todas las fechas cambian siempre)
     changed = page_changes(conn, page_hash)
+    stub_missing(conn, page_hash, cfg["site"]["domain"])
     urls = [(u, changed.get(u.removeprefix(base) or "/") or m) for u, m in urls]
     (SITE_DIR / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'

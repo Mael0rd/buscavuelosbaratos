@@ -21,3 +21,23 @@ def test_huella_ignora_hora_y_version():
     b = '<link href="/s.css?v=ffff0000"><time datetime="y">2026-11-30 11:00 UTC</time> hace 4 h <b>$200</b>'
     assert site.content_hash(a) == site.content_hash(b)
     assert site.content_hash(a) != site.content_hash(a.replace("$200", "$180"))
+
+
+def test_indexable_no_parpadea():
+    import sqlite3
+    from bvb import site
+    c = sqlite3.connect(":memory:")
+    assert not site.sticky(c, "destino", "lima", False)
+    assert site.sticky(c, "destino", "lima", True)
+    assert site.sticky(c, "destino", "lima", False)       # ya estuvo abierta: sigue abierta
+
+
+def test_pagina_que_desaparece_no_da_404(tmp_path, monkeypatch):
+    import sqlite3
+    from bvb import site
+    monkeypatch.setattr(site, "SITE_DIR", tmp_path)
+    c = sqlite3.connect(":memory:")
+    site.page_changes(c, {"/requisitos/aruba": "a", "/requisitos": "b"})
+    assert site.stub_missing(c, {"/requisitos": "b"}, "x.com") == 1
+    html = (tmp_path / "requisitos" / "aruba.html").read_text()
+    assert "noindex" in html and 'url=/requisitos"' in html
