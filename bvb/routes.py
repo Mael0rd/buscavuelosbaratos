@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS routes (
     updated_at TEXT,
     PRIMARY KEY (origin, destination)
 );
+-- Rutas que ya se abrieron a Google: una vez indexable, se queda (no "parpadea" entre corridas)
+CREATE TABLE IF NOT EXISTS route_index (slug TEXT PRIMARY KEY, since TEXT);
 """
 MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
           "septiembre", "octubre", "noviembre", "diciembre"]
@@ -139,6 +141,33 @@ def build_pages(conn, cfg: dict, active: list[dict], ended: list[dict], min_days
         p["related_dest"] = sorted([x for x in by_dest[p["destination"]] if x is not p],
                                    key=lambda x: x["typical"])[:6]
     return sorted(pages, key=lambda x: (x["country"], x["typical"]))
+
+
+def index_cap(seo: dict, today: date | None = None) -> int | None:
+    """Cuántas rutas puede haber abiertas a Google hoy: se abren de a poco (inicial + N por semana)."""
+    start = seo.get("route_index_start")
+    if not start:
+        return None
+    today = today or date.today()
+    weeks = max(0, (today - date.fromisoformat(str(start))).days // 7)
+    return int(seo.get("route_index_initial", 40)) + weeks * int(seo.get("route_index_per_week", 20))
+
+
+def limit_indexable(conn, pages: list[dict], cap: int | None, today: date | None = None) -> None:
+    """Deja indexables como máximo `cap` rutas. Las que ya estaban abiertas siguen primero
+    (si aún cumplen); las nuevas entran por cantidad de datos (meses con precio, días de historial)."""
+    if cap is None:
+        return
+    conn.executescript(SCHEMA)
+    known = {r["slug"] for r in conn.execute("SELECT slug FROM route_index")}
+    eligible = [p for p in pages if p["indexable"]]
+    eligible.sort(key=lambda p: (p["slug"] not in known, -len(p["months"]), -p["days"], p["typical"], p["slug"]))
+    keep = {p["slug"] for p in eligible[:cap]}
+    for p in pages:
+        p["indexable"] = p["slug"] in keep
+    day = (today or date.today()).isoformat()
+    conn.executemany("INSERT OR IGNORE INTO route_index VALUES (?, ?)", [(s, day) for s in keep])
+    conn.commit()
 
 
 def sparkline(points: list, w: int = 640, h: int = 160, pad: int = 24) -> dict | None:

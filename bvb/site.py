@@ -72,6 +72,29 @@ def active_deals(conn, cfg: dict, status: str = "active") -> list[dict]:
     return out
 
 
+_VOLATILE = re.compile(r"<time[^>]*>.*?</time>|\?v=[0-9a-f]{6,}|hace \d+ (?:min|h)\b", re.S)
+
+
+def content_hash(html: str) -> str:
+    """Huella del contenido sin lo que cambia en cada corrida (hora de actualización, versiones)."""
+    return hashlib.sha1(_VOLATILE.sub("", html).encode()).hexdigest()[:16]
+
+
+def page_changes(conn, page_hash: dict) -> dict:
+    """{URL: 'AAAA-MM-DD' del último cambio real}. Guarda las huellas en el historial."""
+    conn.execute("CREATE TABLE IF NOT EXISTS page_mod (path TEXT PRIMARY KEY, hash TEXT, changed TEXT)")
+    today = date.today().isoformat()
+    old = {r[0]: (r[1], r[2]) for r in conn.execute("SELECT path, hash, changed FROM page_mod")}
+    rows = []
+    for path, h in page_hash.items():
+        prev = old.get(path)
+        rows.append((path, h, prev[1] if prev and prev[0] == h else today))
+    conn.executemany("INSERT INTO page_mod VALUES (?, ?, ?) ON CONFLICT(path) DO UPDATE SET "
+                     "hash = excluded.hash, changed = excluded.changed", rows)
+    conn.commit()
+    return {p: c for p, _, c in rows}
+
+
 def build(conn, cfg: dict, ref=None) -> int:
     env = Environment(loader=FileSystemLoader(TEMPLATES_DIR),
                       autoescape=select_autoescape(["html"]))
@@ -110,6 +133,7 @@ def build(conn, cfg: dict, ref=None) -> int:
     seo = cfg.get("seo", {})
     route_pages = routes.build_pages(conn, cfg, deals, ended, seo.get("route_min_days", 3),
                                      seo.get("index_min_days", 14), seo.get("index_min_months", 2))
+    routes.limit_indexable(conn, route_pages, routes.index_cap(seo))
     slug_of_route = {(r["origin"], r["destination"]): r["slug"] for r in route_pages}
     for d in deals + ended:
         d["route_slug"] = slug_of_route.get((d["origin"], d["destination"]))
@@ -173,11 +197,14 @@ def build(conn, cfg: dict, ref=None) -> int:
            "eur_usd": eur_usd, "usd": lambda eur: fx.usd(eur, eur_usd)}
     by_id = {c["id"]: c for c in countries}
 
+    page_hash = {}  # URL → huella del contenido (para el lastmod real del sitemap)
+
     def write(path, template, **kw):
         # Cloudflare Pages sirve /x/y.html en /x/y (y redirige la versión con .html): usamos esa URL
         page = "/" if path == "index.html" else "/" + path.removesuffix(".html")
         html = env.get_template(template).render({**ctx, "page_path": page, **kw})
         (SITE_DIR / path).write_text(html, encoding="utf-8")
+        page_hash[page] = content_hash(html)
 
     def og(name, fn, *args, **kw):
         """Genera la imagen para compartir; si algo falla, la página usa la general."""
@@ -212,14 +239,19 @@ def build(conn, cfg: dict, ref=None) -> int:
                      ("Ofertas de ida y vuelta verificadas" if h.get("stale") else f"Desde ${h['low']:.0f} ida y vuelta")
                      + (f" · {h['dest_country']}" if h["dest_country"] else ""),
                      tone=h["tone"])
-        write(f"destino/{h['dest_slug']}.html", "destination.html", dest=h, deals=h["deals"], og=h["og"])
+        # Indexable solo con datos de varias ciudades (≥5) o una oferta y ≥3 ciudades; el resto, noindex
+        h["indexable"] = not h.get("stale") and (len(h["origins"]) >= 5 or bool(h["deals"]) and len(h["origins"]) >= 3)
+        write(f"destino/{h['dest_slug']}.html", "destination.html", dest=h, deals=h["deals"], og=h["og"],
+              noindex=not h["indexable"])
     for d in deals + ended:
         img = og(f"oferta-{d['slug']}", ogimage.deal_image, d, (by_id.get(d["country"]) or {}).get("cc", ""))
         if d in deals:  # versión vertical para redes (Threads); no la usa la página
             cc = (by_id.get(d["country"]) or {}).get("cc", "")
             photo = ogimage.fetch_photo(ogimage.photo_url((cfg.get("dest_images") or {}).get(d["destination"], "")))
             og(f"social-{d['slug']}", ogimage.social_image, d, cc, photo=photo)
-        write(f"oferta/{d['slug']}.html", "deal.html", d=d, c=by_id.get(d["country"]), dest_pages=destinations, og=img)
+        # Las ofertas duran horas o días (luego redirigen a su ruta): son para redes y alertas, no para Google
+        write(f"oferta/{d['slug']}.html", "deal.html", d=d, c=by_id.get(d["country"]), dest_pages=destinations, og=img,
+              noindex=True)
     # Datos del explorador y de visas (las páginas de ruta enlazan a "¿Necesitas visa?")
     xp_rows = explorer.items(conn, cfg, origins, route_pages, deals, dest_slug,
                              lambda code: card_image(photos.get(code, ""))[0], set(destinations))
@@ -278,7 +310,8 @@ def build(conn, cfg: dict, ref=None) -> int:
                 "Fines de semana largos, puentes y vuelos baratos por país", tone=0, kicker="Planifica tus viajes"))
 
     # ¿Necesito visa? por pasaporte y por pasaporte + destino (solo destinos con vuelos)
-    vi_ctx = {"vi_passports": vi_passports, "vi_updated": visas.fmt_date(vi_date)}
+    vi_ctx = {"vi_passports": vi_passports, "vi_updated": visas.fmt_date(vi_date),
+              "vi_reviewed": visas.fmt_date(requisitos.REVIEWED)}
     write("visas.html", "visas.html", **vi_ctx,
           og=og("visas", ogimage.page_image, "¿Necesito visa?",
                 "A qué países puedes viajar sin visa con tu pasaporte", tone=3, kicker="Requisitos de viaje"))
@@ -332,7 +365,7 @@ def build(conn, cfg: dict, ref=None) -> int:
     rq_by_cc = {q["cc"]: q for q in rq_pages}
     for vx in vi_pairs:  # las páginas de visa enlazan a los requisitos completos del país
         write(f"visas/{vx['pp']['slug']}/{vx['dslug']}.html", "visas_destino.html", x=vx, og=vx["pp"]["og"],
-              rq_by_cc=rq_by_cc, **vi_ctx)
+              rq_by_cc=rq_by_cc, noindex=not vx["indexable"], **vi_ctx)
 
     # Equipaje y tarifas por aerolínea + verificador "¿Cabe mi equipaje?"
     eq_airlines = aerolineas.build(route_pages)
@@ -384,7 +417,7 @@ def build(conn, cfg: dict, ref=None) -> int:
     urls = ([(f"{base}/", today), (f"{base}/alertas", None)] + [(f"{base}/{p}", None) for p in INFO_PAGES]
             + [(f"{base}/pais/{c['id']}", today) for c in countries]
             + [(f"{base}/desde/{o['slug']}", today) for o in origins]
-            + [(f"{base}/destino/{s}", today) for s in destinations]
+            + [(f"{base}/destino/{s}", today) for s, h in destinations.items() if h["indexable"]]
             + [(f"{base}/a-donde-volar", today)]
             + [(f"{base}/feriados", today)]
             + [(f"{base}/requisitos", today)] + [(f"{base}{q['url']}", today) for q in rq_pages if q["indexable"]]
@@ -392,10 +425,14 @@ def build(conn, cfg: dict, ref=None) -> int:
             + [(f"{base}{t['url']}", today) for t in cv_pages if t["indexable"]]
             + [(f"{base}/equipaje", today)] + [(f"{base}/equipaje/{a['slug']}", today) for a in eq_airlines]
             + [(f"{base}/visas", today)] + [(f"{base}/visas/{v['slug']}", today) for v in vi_passports]
-            + [(f"{base}{v['url']}", today) for v in vi_pairs]
+            + [(f"{base}{v['url']}", today) for v in vi_pairs if v["indexable"]]
             + [(f"{base}/feriados/{f['slug']}", today) for y in fe_years for f in fe_all[y]]
             + [(f"{base}/a-donde-volar/desde-{x['slug']}", today) for x in xp_pages if x["n"] and x["indexable"]]
             + [(f"{base}/vuelos/{r['slug']}", r["lastmod"]) for r in route_pages if r["indexable"]])
+    # lastmod = día en que el contenido de la página cambió de verdad (no "hoy" en cada corrida:
+    # Google deja de creerle al sitemap si todas las fechas cambian siempre)
+    changed = page_changes(conn, page_hash)
+    urls = [(u, changed.get(u.removeprefix(base) or "/") or m) for u, m in urls]
     (SITE_DIR / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

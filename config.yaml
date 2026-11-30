@@ -80,9 +80,70 @@ deals:
 
 seo:
   route_min_days: 3      # días de historial para que una ruta tenga página propia (/vuelos/...)
-  index_min_days: 14     # ...y para que Google la indexe (antes: noindex, follow; fuera del sitemap)
-  index_min_months: 2    # ...además de precios en al menos 2 meses de salida
+  index_min_days: 21     # ...y para que Google la indexe (antes: noindex, follow; fuera del sitemap)
+  index_min_months: 3    # ...además de precios en al menos 3 meses de salida
+  # Se abren a Google de a poco (30-nov-2026: Google dejó de mostrar el sitio tras indexar
+  # cientos de páginas parecidas en un dominio nuevo): 40 al inicio y 20 más por semana.
+  route_index_start: 2026-12-01
+  route_index_initial: 40
+  route_index_per_week: 20
   redirect_days: 90      # ofertas terminadas: redirigir su URL a la página de la ruta durante 90 días
+  # Páginas de visa que ya recibieron clics desde Google (Search Console, 23-oct a 29-nov-2026):
+  # siguen indexables aunque no tengan nota propia.
+  visa_keep:
+    - /visas/bolivianos/mexico
+    - /visas/bolivianos/reino-unido
+    - /visas/chilenos/argentina
+    - /visas/chilenos/venezuela
+    - /visas/colombianos/emiratos-arabes-unidos
+    - /visas/colombianos/mexico
+    - /visas/colombianos/serbia
+    - /visas/costarricenses/cuba
+    - /visas/costarricenses/venezuela
+    - /visas/cubanos/brasil
+    - /visas/cubanos/chile
+    - /visas/cubanos/costa-rica
+    - /visas/cubanos/ecuador
+    - /visas/cubanos/el-salvador
+    - /visas/cubanos/guyana
+    - /visas/cubanos/mexico
+    - /visas/cubanos/nicaragua
+    - /visas/cubanos/peru
+    - /visas/cubanos/republica-dominicana
+    - /visas/cubanos/rusia
+    - /visas/dominicanos/costa-rica
+    - /visas/dominicanos/guatemala
+    - /visas/dominicanos/venezuela
+    - /visas/ecuatorianos/austria
+    - /visas/ecuatorianos/puerto-rico
+    - /visas/ecuatorianos/venezuela
+    - /visas/guatemaltecos/colombia
+    - /visas/guatemaltecos/costa-rica
+    - /visas/hondurenos/mexico
+    - /visas/mexicanos/corea-del-sur
+    - /visas/mexicanos/el-salvador
+    - /visas/mexicanos/nicaragua
+    - /visas/mexicanos/sudafrica
+    - /visas/mexicanos/uruguay
+    - /visas/panamenos/china
+    - /visas/panamenos/ecuador
+    - /visas/panamenos/el-salvador
+    - /visas/panamenos/estados-unidos
+    - /visas/panamenos/puerto-rico
+    - /visas/panamenos/venezuela
+    - /visas/paraguayos/portugal
+    - /visas/peruanos/ecuador
+    - /visas/peruanos/mexico
+    - /visas/peruanos/portugal
+    - /visas/peruanos/puerto-rico
+    - /visas/peruanos/turquia
+    - /visas/peruanos/venezuela
+    - /visas/puertorriquenos/argentina
+    - /visas/puertorriquenos/canada
+    - /visas/salvadorenos/guatemala
+    - /visas/uruguayos/turquia
+    - /visas/venezolanos/reino-unido
+    - /visas/venezolanos/republica-dominicana
 
 social:
   # Canal general (TELEGRAM_CHANNEL) y canales por país (variable TELEGRAM_CHANNEL_<PAÍS>,

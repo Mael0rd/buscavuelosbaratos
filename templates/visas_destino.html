@@ -15,6 +15,7 @@
     <span class="vi-ic">{{ {"free": "✅", "arrival": "🛬", "eta": "📱", "evisa": "💻", "visa": "🛂", "no": "⛔"}[v.key] }}</span>
     <div><b>{{ v.label }}</b><p>{{ v.text }}</p></div>
   </div>
+  <p class="muted small">Información orientativa. Los requisitos cambian: confírmalos con la embajada o consulado de {{ x.dname }}{% if x.official %} o en <a class="small-link" href="{{ x.official[1] }}" target="_blank" rel="noopener">{{ x.official[0] }}</a>{% endif %} antes de comprar el viaje.</p>
 </section>
 
 {% if rq_by_cc and rq_by_cc.get(x.dest) %}<a class="vi-req" href="{{ rq_by_cc[x.dest].url }}"><span>📋</span><span><b>Otros requisitos para {{ x.dname }}</b><br><small>{% set m = rq_by_cc[x.dest].forms | selectattr(3) | list %}{% if m %}{{ m | map(attribute=0) | join(", ") }}, {% endif %}seguro, vacunas y aduana →</small></span></a>{% endif %}
@@ -30,7 +31,7 @@
     {% if v.key in ("eta", "evisa") %}<li>📱 <b>El permiso electrónico aprobado</b> antes de abordar: la aerolínea lo revisa.</li>{% endif %}
   </ul>
   {% if x.official %}<p>Fuente oficial: <a class="small-link" href="{{ x.official[1] }}" target="_blank" rel="noopener">{{ x.official[0] }} ↗</a></p>{% endif %}
-  <p class="muted small">Datos de Passport Index al {{ vi_updated }}. Los requisitos cambian y pueden depender de tu caso: confírmalos con la embajada o consulado de {{ x.dname }} antes de comprar el viaje.</p>
+  <p class="muted small">Fuentes: base de Passport Index (datos al {{ vi_updated }}) y cambios oficiales posteriores que revisamos a mano (última revisión: {{ vi_reviewed }}). <a class="small-link" href="/quienes-somos#metodo">Cómo armamos esta información</a>.{% if site.contact_email %} ¿Ves un dato desactualizado? Escríbenos a <a class="small-link" href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a> y lo corregimos.{% endif %}</p>
 </section>
 
 <h2 class="sec-title">✈️ Vuelos baratos de {{ p.name }} a {{ x.dname }}</h2>

@@ -34,3 +34,16 @@ def test_texto_del_estado():
     e = visas.entry({"status": "visa free", "days": 90})
     assert e["key"] == "free" and e["label"] == "No necesitas visa · hasta 90 días"
     assert visas.entry(None)["key"] == "visa"
+
+
+def test_solo_se_indexan_las_que_dicen_algo_propio(monkeypatch):
+    monkeypatch.setattr(visas, "_download", lambda name: None)
+    rows = ROWS + [row("SJO", "LIM", "Lima", "Perú", "pe", 450), row("SJO", "BOG", "Bogotá", "Colombia", "co", 300)]
+    cfg = {**CFG, "seo": {"visa_keep": ["/visas/costarricenses/colombia"]}}
+    _, pairs, _ = visas.build(cfg, rows, ORIGINS)
+    by = {(x["pp"]["passport"], x["dest"]): x for x in pairs}
+    assert by[("CR", "ES")]["indexable"]                        # nota Schengen + fuente oficial
+    assert by[("CR", "PR")]["indexable"] and by[("CR", "PR")]["official"]  # reglas y fuente de EE. UU.
+    assert "Estados Unidos" in by[("CR", "PR")]["note"]
+    assert not by[("CR", "PE")]["indexable"]                    # solo el dato de la base: noindex
+    assert by[("CR", "CO")]["indexable"]                        # ya trajo clics: se mantiene

@@ -13,3 +13,11 @@ def test_card_image():
     assert a.endswith("&w=400&h=190") and b.endswith("&w=800&h=380") and a.count("?") == 1
     assert card_image("https://otro.com/x.jpg") == ("https://otro.com/x.jpg", "")
     assert card_image("") == ("", "")
+
+
+def test_huella_ignora_hora_y_version():
+    from bvb import site
+    a = '<link href="/s.css?v=abc12345"><time datetime="x">2026-11-30 10:00 UTC</time> hace 3 h <b>$200</b>'
+    b = '<link href="/s.css?v=ffff0000"><time datetime="y">2026-11-30 11:00 UTC</time> hace 4 h <b>$200</b>'
+    assert site.content_hash(a) == site.content_hash(b)
+    assert site.content_hash(a) != site.content_hash(a.replace("$200", "$180"))

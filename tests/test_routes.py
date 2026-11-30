@@ -65,3 +65,18 @@ def test_indexable_only_with_enough_history():
     by = {p["destination"]: p for p in routes.build_pages(c, CFG, [], [], min_days=3)}
     assert by["MAD"]["indexable"] and not by["MIA"]["indexable"]
     assert by["MAD"]["lastmod"] == by["MAD"]["points"][-1][0]
+
+
+def test_rutas_se_abren_a_google_de_a_poco():
+    from datetime import date
+    seo = {"route_index_start": "2026-12-01", "route_index_initial": 2, "route_index_per_week": 1}
+    assert routes.index_cap(seo, date(2026, 12, 1)) == 2 and routes.index_cap(seo, date(2026, 12, 15)) == 4
+    assert routes.index_cap({}) is None
+    c = conn()
+    pg = lambda s, n, ok=True: {"slug": s, "indexable": ok, "months": [1] * n, "days": 20, "typical": 100}
+    pages = [pg("a", 3), pg("b", 6), pg("c", 5), pg("d", 9, ok=False)]
+    routes.limit_indexable(c, pages, 2)
+    assert [p["slug"] for p in pages if p["indexable"]] == ["b", "c"]   # más datos primero, nunca "d"
+    pages = [pg("a", 3), pg("b", 6), pg("c", 5), pg("e", 8)]
+    routes.limit_indexable(c, pages, 2)
+    assert {p["slug"] for p in pages if p["indexable"]} == {"b", "c"}   # las ya abiertas no se cierran

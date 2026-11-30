@@ -183,6 +183,7 @@ def build(cfg: dict, xp_rows: list[dict], origins: list[dict]) -> tuple[list, li
         if r["cc"]:
             by_cc_name[r["cc"].upper()] = r["c"]
     origin_country = {o["code"]: o["country"] for o in origins}
+    keep = set((cfg.get("seo") or {}).get("visa_keep") or [])
     passports, pairs = [], []
     for cid, (pp, demonym) in PASSPORTS.items():
         if cid not in cfg["countries"] or pp not in data:
@@ -230,9 +231,16 @@ def build(cfg: dict, xp_rows: list[dict], origins: list[dict]) -> tuple[list, li
                 continue  # sin datos para ese destino: mejor no publicar una respuesta inventada
             e = entry(rec)
             dname = nm.get(dest) or rs[0]["c"] or dest
-            off = OFFICIAL.get(dest) or (SCHENGEN_OFFICIAL if dest in SCHENGEN else None)
+            rule = SAME_RULES.get(dest, dest)  # Puerto Rico usa las reglas (y la fuente) de EE. UU.
+            off = OFFICIAL.get(rule) or (SCHENGEN_OFFICIAL if rule in SCHENGEN else None)
+            note = _note(pp, rule, e["key"])
+            if rule != dest and note:
+                note = f"{dname} sigue las reglas de entrada de Estados Unidos. " + note
             pair = {"pp": pg, "dest": dest, "dname": dname, "dslug": slugify(dname), "visa": e,
-                    "note": _note(pp, dest, e["key"]), "official": off, "flights": rs[:8],
+                    "note": note, "official": off, "flights": rs[:8],
+                    # Solo se indexan las que dicen algo propio (nota o fuente oficial del destino);
+                    # el resto existe para los visitantes, pero sería "contenido a escala" para Google.
+                    "indexable": bool(note or off) or f"/visas/{slug}/{slugify(dname)}" in keep,
                     "region": geo.region(rs[0]["c"]), "updated": updated,
                     "url": f"/visas/{slug}/{slugify(dname)}"}
             pair["faq"] = pair_faq(pair)

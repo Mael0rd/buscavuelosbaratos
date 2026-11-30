@@ -88,7 +88,8 @@ def origin_pages(rows: list[dict], origins: list[dict]) -> list[dict]:
              "best_month": month_long(months.most_common(1)[0][0]) if months else None,
              "cheapest": mine[0] if mine else None,
              "farthest_cheap": max((x for x in mine if x["p"] < 600), key=lambda x: x["km"], default=None),
-             "indexable": len(mine) >= MIN_DESTS_INDEX}
+             # noindex por ahora (30-nov-2026): repite lo de /desde/<ciudad>; la herramienta general sí se indexa
+             "indexable": False and len(mine) >= MIN_DESTS_INDEX}
         p["faq"] = faq(p)
         pages.append(p)
     return pages

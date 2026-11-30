@@ -7,6 +7,15 @@
   <p class="lead">{{ site.title }} es un proyecto independiente{% if site.based_in %} hecho en {{ site.based_in }}{% endif %} para que viajar desde Latinoamérica cueste menos.</p>
   <p>Las buenas ofertas de vuelos duran poco y es difícil encontrarlas a tiempo. Por eso automatizamos la búsqueda: un sistema revisa los precios cada hora, los compara con su historial y, cuando encuentra uno de verdad bajo, lo verifica en Google Flights y lo publica aquí y en nuestros canales de Telegram.</p>
   <p>Nuestro compromiso es simple: <b>no publicar ofertas falsas</b>. Si un precio deja de estar disponible, lo quitamos. Puedes leer los detalles en <a href="/como-verificamos">cómo verificamos los precios</a>.</p>
+  <h2 id="metodo">Cómo armamos la información de viaje</h2>
+  <p>Además de las ofertas, publicamos guías de visas, requisitos de entrada, equipaje y feriados. Así las hacemos:</p>
+  <ul>
+    <li><b>Precios:</b> salen de nuestras propias búsquedas, que guardamos cada hora desde noviembre de 2026. Por eso cada página de ruta muestra su historial real, no un precio inventado.</li>
+    <li><b>Visas:</b> partimos de la base pública de <a href="https://github.com/imorte/passport-index-data" target="_blank" rel="noopener">Passport Index</a> y encima aplicamos a mano los cambios oficiales posteriores que publican los gobiernos (por ejemplo, la Disposición 002-2026 de Nicaragua). Cada página dice de qué fecha son los datos.</li>
+    <li><b>Requisitos, formularios y equipaje:</b> los revisamos a mano en las páginas oficiales de cada gobierno y aerolínea, enlazamos la fuente y anotamos la fecha de la última revisión. Los volvemos a revisar cada 2 o 3 meses.</li>
+    <li><b>Feriados:</b> salen de la librería pública <a href="https://github.com/vacanza/holidays" target="_blank" rel="noopener">holidays</a>, que sigue los calendarios oficiales, con ajustes a mano para algunos países.</li>
+  </ul>
+  <p>Son guías para planificar: las reglas de migración pueden cambiar sin aviso y depender de tu caso, así que confírmalas siempre con el consulado o la autoridad oficial antes de comprar. Si encuentras un dato desactualizado, avísanos y lo corregimos.</p>
   <h2>Contacto</h2>
   <p>{% if site.contact_email %}Escríbenos a <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>{% endif %}{% if site.contact_email and bot_username %} o {% endif %}{% if bot_username %}{% if not site.contact_email %}Escríbenos {% endif %}por Telegram a <a href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">@{{ bot_username }}</a>{% endif %}.</p>
 </article>

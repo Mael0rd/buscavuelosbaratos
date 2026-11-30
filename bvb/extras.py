@@ -84,7 +84,8 @@ def dest_info(code: str, ref, overrides: dict | None = None) -> dict:
         "iata": code,
         "cc": cc.lower(),
         "city": ref.city_name(code),
-        "country": ref.country_name(cc) if cc else "",
+        # Si no hay nombre de país (datos de referencia sin bajar), la ciudad: nunca "Internet en  sin roaming"
+        "country": (ref.country_name(cc) if cc else "") or ref.city_name(code) or code,
         "city_en": quote(city_en),
         "city_slug": slugify(city_en),
         "city_slug_es": slugify(ref.city_name(code)),
