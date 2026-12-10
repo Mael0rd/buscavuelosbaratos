@@ -26,7 +26,8 @@ def published(cfg: dict, today: date | None = None) -> list[dict]:
 
 
 # ---------- Visas para cubanos y venezolanos ----------
-def visa_guide(passports: list[dict], pairs: list[dict], ids=("cuba", "venezuela")) -> list[dict]:
+def visa_guide(passports: list[dict], pairs: list[dict], ids=("cuba", "venezuela"),
+               photo_by_cc: dict | None = None) -> list[dict]:
     """Por pasaporte: destinos de América por tipo de trámite (con precio y enlace si lo hay),
     y cuántos destinos fáciles hay fuera de América."""
     page_of = {(x["pp"]["id"], x["dest"].lower()): x for x in pairs}
@@ -44,7 +45,8 @@ def visa_guide(passports: list[dict], pairs: list[dict], ids=("cuba", "venezuela
                 continue
             pair = page_of.get((p["id"], i["cc"]))
             row = {**i, "region": geo.REGIONS[region], "url": pair["url"] if pair else None,
-                   "official": pair["official"] if pair else None}
+                   "official": pair["official"] if pair else None,
+                   "img": (photo_by_cc or {}).get(i["cc"]) or ""}
             if i["key"] in EASY:
                 groups[i["key"]].append(row)
             elif i["key"] == "visa":
@@ -70,7 +72,15 @@ def cheap_guide(route_pages: list[dict], n: int = 4) -> dict:
         seen.add(r["country"])
         prices = [p for _, p in r["months"]]
         today_p = r["points"][-1][1]
+        hi = max(max(prices), today_p, r["typical"])
+        lo = min(min(prices), r["low"], today_p)
+        span = (hi - lo) or 1
+        pos = lambda v: round((v - lo) / span * 100, 1)  # noqa: E731 — posición en la barra (0–100 %)
+        m_lo = min(prices)
         examples.append({
+            "gauge": {"lo": round(lo), "hi": round(hi), "low": pos(r["low"]), "typical": pos(r["typical"]),
+                      "today": pos(today_p), "deal": pos(r["typical"] * 0.9)},
+            "bars": [{"m": m, "p": round(p), "h": round(p / hi * 100), "best": p == m_lo} for m, p in r["months"]],
             "r": r, "typical": round(r["typical"]), "low": round(r["low"]), "today": round(today_p),
             "vs": round((today_p / r["typical"] - 1) * 100),
             "low_vs": round((r["low"] / r["typical"] - 1) * 100),
@@ -90,7 +100,12 @@ def fares_guide() -> dict:
     rows = []
     for a in aerolineas.AIRLINES:
         name, personal, carry, checked, note = a["fares"][0]
-        rows.append({"a": a, "fare": name, "personal": personal, "carry": carry, "checked": checked, "note": note})
-    return {"rows": rows,
+        d = (a.get("personal") or {}).get("dims")
+        rows.append({"a": a, "fare": name, "personal": personal, "carry": carry, "checked": checked, "note": note,
+                     "pdims": d, "pvol": round(d[0] * d[1] * d[2] / 1000, 1) if d else None})
+    top = max((r["pvol"] for r in rows if r["pvol"]), default=1)
+    for r in rows:
+        r["pbar"] = round(r["pvol"] / top * 100) if r["pvol"] else None
+    return {"rows": rows, "by_size": sorted([r for r in rows if r["pvol"]], key=lambda r: -r["pvol"]),
             "with_carry": [r for r in rows if r["carry"]], "without_carry": [r for r in rows if not r["carry"]],
             "reviewed": aerolineas.REVIEWED}

@@ -2,14 +2,20 @@
 {% block title %}{{ title }} | {{ site.title }}{% endblock %}
 {% block description %}Guías prácticas para viajar barato desde Latinoamérica: visas, cómo reconocer un vuelo barato, equipaje y qué hacer si tu vuelo se retrasa.{% endblock %}
 {% block content %}
-<article class="info guide">
+<article class="guide g-wide">
   <h1>{{ title }}</h1>
   <p class="lead">Lo que aprendemos buscando vuelos cada hora, explicado con nuestros propios datos.</p>
-  <ul class="guias-list">
+  <ul class="grid g-index">
     {% for g in guias_pub %}
-    <li><a href="{{ g.url }}">{{ g.title }}</a><br><span class="muted">{{ g.summary }}</span></li>
+    <li class="card"><a href="{{ g.url }}">
+      <div class="card-img tone-{{ g.tone or loop.index0 }}"><img src="/og/guia-{{ g.slug }}.jpg" alt="" loading="lazy" width="400" height="210" onerror="this.remove()"><span class="card-city" aria-hidden="true">{{ g.og_title }}</span></div>
+      <div class="card-body"><h3 class="route">{{ g.title }}</h3><p>{{ g.summary }}</p></div>
+    </a></li>
     {% endfor %}
-    <li><a href="/reclamar-vuelo-retrasado">Vuelo retrasado o cancelado: cuánto te pueden pagar y cómo reclamar</a><br><span class="muted">Compensaciones en Europa, México, EE. UU., Canadá y Brasil, y cómo reclamar paso a paso.</span></li>
+    <li class="card"><a href="/reclamar-vuelo-retrasado">
+      <div class="card-img tone-1"><span class="card-city" aria-hidden="true">Vuelo retrasado</span></div>
+      <div class="card-body"><h3 class="route">Vuelo retrasado o cancelado: cuánto te pueden pagar y cómo reclamar</h3><p>Compensaciones en Europa, México, EE. UU., Canadá y Brasil, y cómo reclamar paso a paso.</p></div>
+    </a></li>
   </ul>
   <p>También te pueden servir: <a href="/visas">¿Necesito visa?</a> · <a href="/requisitos">Requisitos para viajar</a> · <a href="/equipaje">Equipaje por aerolínea</a> · <a href="/cuando-viajar">¿Cuándo es más barato viajar?</a> · <a href="/feriados">Feriados y puentes</a></p>
 </article>

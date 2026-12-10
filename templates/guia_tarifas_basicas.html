@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_guia_icons.html" import icon %}
 {% set f = g_fares %}
 {% set faq = [
   ("¿Qué incluye la tarifa más barata de una aerolínea?",
@@ -19,46 +20,61 @@
     "publisher": {"@type": "Organization", "name": site.title}} | tojson }}</script>
 {% endblock %}
 {% block content %}
-<article class="info guide">
-  <p class="muted small"><a class="small-link" href="/guias">Guías</a> › Equipaje</p>
-  <h1>{{ g.title }}</h1>
-  <p class="lead">La tarifa más barata casi nunca es la misma cosa en dos aerolíneas. En algunas incluye equipaje de mano; en otras solo un bolso que cabe debajo del asiento. Esta guía compara la tarifa de entrada de {{ f.rows|length }} aerolíneas que vuelan en Latinoamérica y te ayuda a decidir si te conviene.</p>
-  <p class="muted small">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }}. Datos revisados a mano en las páginas oficiales de cada aerolínea el {{ eq_reviewed }}; las reglas cambian seguido, revísalas al comprar.</p>
+<article class="guide g-wide">
+  <header class="g-hero tone-4">
+    <p class="claim-kicker"><a href="/guias">Guías</a> · Equipaje</p>
+    <h1>{{ g.title }}</h1>
+    <p>La tarifa más barata no es igual en dos aerolíneas: en unas trae maleta de cabina y en otras solo un bolso debajo del asiento.</p>
+    <div class="g-hero-stats">
+      <div><b>{{ f.rows|length }}</b><span>aerolíneas comparadas</span></div>
+      <div><b>{{ f.with_carry|length }}</b><span>incluyen equipaje de mano en la tarifa más barata</span></div>
+      <div><b>0</b><span>incluyen maleta en bodega en la tarifa más barata</span></div>
+    </div>
+  </header>
+  <p class="muted small g-meta">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }} · Datos revisados a mano en las páginas oficiales de cada aerolínea el {{ eq_reviewed }}; las reglas cambian seguido, revísalas al comprar.</p>
 
   <h2>Las tres piezas de equipaje</h2>
-  <ul>
-    <li><b>Artículo personal:</b> bolso, mochila pequeña o maletín que va <b>debajo del asiento</b>. Lo incluyen todas las tarifas.</li>
-    <li><b>Equipaje de mano:</b> la maleta pequeña de cabina que va en el <b>compartimento superior</b>, normalmente de 10 kg. Aquí está la gran diferencia entre aerolíneas.</li>
-    <li><b>Maleta en bodega:</b> la que se documenta en el mostrador, normalmente de 23 kg. Ninguna tarifa básica la incluye.</li>
-  </ul>
+  <div class="g-bags">
+    <div><span class="g-bag">{{ icon("personal") }}</span><b>Artículo personal</b><span>Bolso o mochila pequeña <b>debajo del asiento</b>. Lo incluyen todas las tarifas.</span></div>
+    <div><span class="g-bag">{{ icon("carry") }}</span><b>Equipaje de mano</b><span>Maleta de cabina en el <b>compartimento superior</b>, normalmente 10 kg. Aquí está la gran diferencia.</span></div>
+    <div><span class="g-bag">{{ icon("checked") }}</span><b>Maleta en bodega</b><span>Se documenta en el mostrador, normalmente 23 kg. Ninguna tarifa básica la incluye.</span></div>
+  </div>
 
   <h2>Qué incluye la tarifa más barata de cada aerolínea</h2>
-  <div class="eq-table-wrap"><table class="months eq-table">
-    <thead><tr><th>Aerolínea</th><th>Tarifa más barata</th><th>Artículo personal</th><th>Equipaje de mano</th><th>Maleta en bodega</th></tr></thead>
-    <tbody>
-    {% for r in f.rows %}
-      <tr>
-        <td><a href="/equipaje/{{ r.a.slug }}">{{ r.a.name }}</a></td>
-        <td>{{ r.fare }}</td>
-        <td>{{ "✅" if r.personal else "❌" }}</td>
-        <td>{{ "✅" if r.carry else "❌" }}</td>
-        <td>{{ "✅" if r.checked else "❌" }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
+  <ul class="g-air">
+  {% for r in f.rows %}
+    <li class="{{ 'has-carry' if r.carry else 'no-carry' }}"><a href="/equipaje/{{ r.a.slug }}">
+      <div class="g-air-head"><img class="flag" src="/static/flags/{{ r.a.cc }}.png" alt="" width="20" height="15" loading="lazy"><b>{{ r.a.name }}</b><span class="stops">{{ r.a.kind }}</span></div>
+      <div class="g-air-fare">Tarifa <b>{{ r.fare }}</b></div>
+      <div class="g-air-bags">
+        {% for ok, ic, lb in [(r.personal, "personal", "Personal"), (r.carry, "carry", "De mano"), (r.checked, "checked", "Bodega")] %}
+        <span class="{{ 'ok' if ok else 'no' }}" title="{{ lb }}: {{ 'incluido' if ok else 'no incluido' }}">{{ icon(ic) }}<em>{{ lb }}</em><i>{{ icon("check" if ok else "cross") }}</i></span>
+        {% endfor %}
+      </div>
+      <p class="muted small">{{ r.note }}</p>
+    </a></li>
+  {% endfor %}
+  </ul>
 
-  <h3>Incluyen equipaje de mano en la tarifa más barata</h3>
-  <ul>{% for r in f.with_carry %}<li><b>{{ r.a.name }}</b>, tarifa {{ r.fare }}: {{ r.note }}</li>{% endfor %}</ul>
-  <h3>Solo artículo personal en la tarifa más barata</h3>
-  <ul>{% for r in f.without_carry %}<li><b>{{ r.a.name }}</b>, tarifa {{ r.fare }}: {{ r.note }}</li>{% endfor %}</ul>
+  {% if f.by_size %}
+  <h2>¿Qué tan grande es el artículo personal?</h2>
+  <p>Es lo único que trae siempre la tarifa básica, y su tamaño cambia mucho de una aerolínea a otra. Volumen máximo según las medidas publicadas:</p>
+  <div class="g-size">
+    {% for r in f.by_size %}
+    <div><span class="g-size-name"><img class="flag" src="/static/flags/{{ r.a.cc }}.png" alt="" width="20" height="15" loading="lazy"> {{ r.a.name }}</span>
+      <span class="g-size-bar"><span style="width: {{ r.pbar }}%"></span></span>
+      <span class="g-size-val">{{ r.pdims|join(" × ") }} cm <small>({{ r.pvol|round|int }} L)</small></span></div>
+    {% endfor %}
+  </div>
+  <p class="muted small">Litros = largo × ancho × alto ÷ 1.000. Aerolíneas sin medida publicada no aparecen. <a href="/equipaje">Prueba si tu bolso cabe</a>.</p>
+  {% endif %}
 
   <h2>¿Te conviene la tarifa básica?</h2>
-  <ol>
-    <li><b>¿Todo tu equipaje cabe en un bolso debajo del asiento?</b> Entonces la tarifa básica casi siempre es la mejor opción, en cualquier aerolínea. Revisa las medidas exactas: varían bastante (<a href="/equipaje">verificador de medidas</a>).</li>
-    <li><b>¿Necesitas una maleta de cabina?</b> Si tu aerolínea la incluye en la tarifa básica, listo. Si no, suma lo que cuesta agregarla y compara con la tarifa siguiente, que a veces la incluye junto con otras ventajas.</li>
-    <li><b>¿Vas a documentar maleta?</b> Ninguna tarifa básica la incluye: compara el total (tarifa + maleta) entre aerolíneas, no solo el precio del pasaje. Una aerolínea tradicional puede salir más barata que una de bajo costo cuando sumas el equipaje.</li>
-    <li><b>¿Puede cambiar tu plan?</b> Las tarifas básicas suelen tener cambios caros o no permitirlos. Si no estás seguro de las fechas, la tarifa con cambios puede ahorrarte dinero.</li>
+  <ol class="g-check">
+    <li><span class="g-ic">{{ icon("personal") }}</span><div><b>¿Todo cabe en un bolso debajo del asiento?</b> Entonces la tarifa básica casi siempre es la mejor opción, en cualquier aerolínea. Revisa las medidas exactas: varían bastante (<a href="/equipaje">verificador de medidas</a>).</div></li>
+    <li><span class="g-ic">{{ icon("carry") }}</span><div><b>¿Necesitas maleta de cabina?</b> Si tu aerolínea la incluye en la tarifa básica, listo. Si no, suma lo que cuesta agregarla y compara con la tarifa siguiente, que a veces la incluye junto con otras ventajas.</div></li>
+    <li><span class="g-ic">{{ icon("checked") }}</span><div><b>¿Vas a documentar maleta?</b> Ninguna tarifa básica la incluye: compara el total (tarifa + maleta) entre aerolíneas. Una tradicional puede salir más barata que una de bajo costo cuando sumas el equipaje.</div></li>
+    <li><span class="g-ic">{{ icon("swap") }}</span><div><b>¿Puede cambiar tu plan?</b> Las tarifas básicas suelen tener cambios caros o no permitirlos. Si no estás seguro de las fechas, la tarifa con cambios puede ahorrarte dinero.</div></li>
   </ol>
 
   <div class="note-box"><b>Truco:</b> agrega el equipaje al comprar o antes de ir al aeropuerto. En la mayoría de las aerolíneas, cuanto más tarde lo pagas, más caro sale, y en el mostrador suele ser lo más caro.</div>

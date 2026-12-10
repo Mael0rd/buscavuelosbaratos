@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_guia_icons.html" import icon %}
 {% set c = g_cheap %}
 {% set faq = [
   ("¿Cómo sé si el precio de un vuelo es bueno?",
@@ -21,30 +22,48 @@
     "publisher": {"@type": "Organization", "name": site.title}} | tojson }}</script>
 {% endblock %}
 {% block content %}
-<article class="info guide">
-  <p class="muted small"><a class="small-link" href="/guias">Guías</a> › Precios</p>
-  <h1>{{ g.title }}</h1>
-  <p class="lead">"Barato" no es un número: US$400 puede ser una ganga para un vuelo a Madrid y un mal precio para uno a Miami. La forma de saberlo es comparar cada precio con lo que suele costar <b>esa misma ruta</b>. Así lo hacemos nosotros cada hora con {{ "{:,}".format(c.n_routes).replace(",", ".") }} rutas, y así puedes hacerlo tú.</p>
-  <p class="muted small">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }}. Los ejemplos se actualizan solos con nuestro historial de precios.</p>
+<article class="guide g-wide">
+  <header class="g-hero tone-1">
+    <p class="claim-kicker"><a href="/guias">Guías</a> · Precios</p>
+    <h1>{{ g.title }}</h1>
+    <p>US$400 puede ser una ganga a Madrid y un mal precio a Miami. La clave es comparar con lo que suele costar <b>esa misma ruta</b>.</p>
+    <div class="g-hero-stats">
+      <div><b>{{ "{:,}".format(c.n_routes).replace(",", ".") }}</b><span>rutas que seguimos cada hora</span></div>
+      <div><b>−10%</b><span>bajo el precio típico: ahí empieza una oferta</span></div>
+      {% if c.month_spread %}<div><b>+{{ c.month_spread }}%</b><span>cuesta el mes más caro frente al más barato</span></div>{% endif %}
+    </div>
+  </header>
+  <p class="muted small g-meta">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }} · Los ejemplos se actualizan solos con nuestro historial de precios.</p>
+
+  <div class="claim-steps g-steps">
+    <div class="step"><span class="step-ic">{{ icon("chart") }}</span><b>Precio típico</b><span>compara con la mediana de la ruta</span></div>
+    <div class="step"><span class="step-ic">{{ icon("calendar") }}</span><b>El mes</b><span>cambiar de mes ahorra más que de día</span></div>
+    <div class="step"><span class="step-ic">{{ icon("sum") }}</span><b>El total</b><span>suma maletas, asiento y escalas</span></div>
+    <div class="step"><span class="step-ic">{{ icon("live") }}</span><b>En vivo</b><span>confirma el precio antes de pagar</span></div>
+  </div>
 
   <h2>1. Compara con el precio típico de la ruta</h2>
   <p>El precio típico es la <b>mediana</b>: la mitad de los días la ruta cuesta menos y la otra mitad, más. Es mejor que el promedio porque un par de días carísimos no la mueven. Una tarifa empieza a ser interesante cuando está <b>al menos un 10% por debajo</b> de esa mediana.</p>
   {% if c.examples %}
-  <p>Así se ven hoy algunas rutas que seguimos desde hace semanas:</p>
-  <div class="eq-table-wrap"><table class="months">
-    <thead><tr><th>Ruta</th><th>Precio típico</th><th>Más bajo visto</th><th>Hoy</th></tr></thead>
-    <tbody>
-    {% for e in c.examples %}
-      <tr>
-        <td><a href="/vuelos/{{ e.r.slug }}">{{ e.r.origin_name }} → {{ e.r.dest_name }}</a></td>
-        <td>${{ e.typical }}</td>
-        <td>${{ e.low }} <small class="muted">({{ e.low_vs }}%)</small></td>
-        <td>${{ e.today }} <small class="muted">({{ "+" if e.vs > 0 else "" }}{{ e.vs }}%)</small></td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  <p class="muted small">Ida y vuelta en USD, precio más bajo encontrado cada día. El porcentaje compara con el precio típico de la ruta.</p>
+  <p>Así se ven hoy algunas rutas que seguimos desde hace semanas. La barra va del precio más bajo al más alto que vimos; la zona verde es "oferta" (10% o más bajo lo típico).</p>
+  <div class="g-examples">
+  {% for e in c.examples %}{% set gg = e.gauge %}
+    <a class="g-ex" href="/vuelos/{{ e.r.slug }}">
+      <div class="g-ex-head"><b>{{ e.r.origin_name }} → {{ e.r.dest_name }}</b><span class="g-today {{ 'up' if e.vs > 0 else 'down' }}">Hoy ${{ e.today }} <small>{{ "+" if e.vs > 0 else "" }}{{ e.vs }}%</small></span></div>
+      <div class="g-gauge" role="img" aria-label="Precio típico ${{ e.typical }}, más bajo ${{ e.low }}, hoy ${{ e.today }}">
+        <span class="g-zone" style="width: {{ gg.deal }}%"></span>
+        <span class="g-mark g-m-typ" style="left: {{ gg.typical }}%"><i></i></span>
+        <span class="g-mark g-m-low" style="left: {{ gg.low }}%"><i></i></span>
+        <span class="g-dot" style="left: {{ gg.today }}%"></span>
+      </div>
+      <div class="g-legend-row"><span class="l-low"><i></i>mínimo ${{ e.low }}</span><span class="l-typ"><i></i>típico ${{ e.typical }}</span><span class="l-today"><i></i>hoy ${{ e.today }}</span></div>
+      <div class="g-bars" role="img" aria-label="Precio por mes de salida">
+        {% for b in e.bars %}<span class="{{ 'best' if b.best }}" style="height: {{ [b.h, 8]|max }}%" title="{{ b.m }}: ${{ b.p }}"><em>{{ b.m.split(' ')[0][:3] }}</em></span>{% endfor %}
+      </div>
+      <p class="muted small">Precio por mes de salida: el más barato, {{ e.m_min[0] }} (${{ e.m_min[1]|round|int }}).</p>
+    </a>
+  {% endfor %}
+  </div>
   {% set e = c.examples[0] %}
   <p>En {{ e.r.origin_name }} → {{ e.r.dest_name }}, por ejemplo, el precio típico es ${{ e.typical }} y el más bajo que vimos fue ${{ e.low }}. Una tarifa de ${{ (e.typical * 0.9)|round|int }} o menos ya está un 10% por debajo de lo normal.</p>
   {% endif %}
@@ -66,14 +85,6 @@
 
   <h2>5. Confirma el precio antes de emocionarte</h2>
   <p>Los buscadores muestran precios guardados de búsquedas de horas o días atrás, y las tarifas baratas tienen pocos asientos. Por eso nosotros, antes de publicar una oferta, la verificamos en vivo en Google Flights: si Google la marca como <b>precio bajo</b>, se publica; si dice "típico" o "alto", no. Y si después sube, la quitamos. <a href="/como-verificamos">Cómo verificamos los precios</a>.</p>
-
-  <h2>Resumen rápido</h2>
-  <div class="g-stat">
-    <div><b>−10%</b><span>o más bajo la mediana de la ruta</span></div>
-    <div><b>Mes</b><span>compara meses antes que días</span></div>
-    <div><b>Total</b><span>suma maletas, asiento y escalas</span></div>
-    <div><b>En vivo</b><span>confirma antes de pagar</span></div>
-  </div>
 
   <section class="faq">
   <h2>Preguntas frecuentes</h2>

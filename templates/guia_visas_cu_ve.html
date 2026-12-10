@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_guia_icons.html" import icon, dest_card %}
 {% set cu = g_visas[0] if g_visas else None %}{% set ve = g_visas[1] if g_visas|length > 1 else None %}
 {% set faq = [] %}
 {% for x in g_visas %}
@@ -22,51 +23,46 @@
     "publisher": {"@type": "Organization", "name": site.title}} | tojson }}</script>
 {% endblock %}
 {% block content %}
-<article class="info guide">
-  <p class="muted small"><a class="small-link" href="/guias">Guías</a> › Visas</p>
-  <h1>{{ g.title }}</h1>
-  <p class="lead">Con pasaporte cubano o venezolano casi siempre hay que planear más que con otros pasaportes de la región. Pero hay destinos en América donde basta el pasaporte, o donde la visa se saca al llegar o en línea. Aquí están, con lo que cuesta llegar según nuestras búsquedas de vuelos.</p>
-  <p class="muted small">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }}. Datos de visas al {{ vi_updated }}, con cambios oficiales posteriores revisados a mano (última revisión: {{ vi_reviewed }}).</p>
+<article class="guide g-wide">
+  <header class="g-hero tone-3">
+    <p class="claim-kicker"><a href="/guias">Guías</a> · Visas</p>
+    <h1>{{ g.title }}</h1>
+    <p>Destinos de América donde basta el pasaporte, o donde la visa se saca al llegar o en línea, con lo que cuesta llegar.</p>
+    <div class="g-hero-stats">
+      {% for x in g_visas %}<div><img class="flag" src="/static/flags/{{ x.p.cc|lower }}.png" alt="" width="32" height="24"><b>{{ x.n_americas }}</b><span>destinos para {{ x.p.demonym }} sin ir al consulado</span></div>{% endfor %}
+    </div>
+  </header>
+  <p class="muted small g-meta">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }} · Datos de visas al {{ vi_updated }}, con cambios oficiales posteriores revisados a mano (última revisión: {{ vi_reviewed }}).</p>
 
   <div class="note-box">
     <b>Antes de comprar:</b> las reglas de migración cambian, a veces sin aviso, y pueden depender de tu caso (residencia, visas que ya tengas, motivo del viaje). Usa esta guía para elegir destino y confirma siempre con el consulado o la autoridad migratoria del país antes de pagar el vuelo.
   </div>
 
   <h2>Qué significa cada tipo de trámite</h2>
-  <ul>
-    <li><b>Sin visa:</b> entras como turista con tu pasaporte. Aun así te pueden pedir boleto de regreso, reserva de hotel o prueba de que puedes pagar tu estadía.</li>
-    <li><b>Visa al llegar:</b> la visa se da en el aeropuerto de destino; casi siempre se paga una tarifa.</li>
-    <li><b>Autorización electrónica:</b> no es una visa, pero se pide en línea antes de volar y suele aprobarse en minutos o días.</li>
-    <li><b>Visa electrónica:</b> sí es una visa, pero se tramita por internet, sin ir a la embajada. Pídela con tiempo.</li>
-  </ul>
+  <div class="g-legend">
+    <div class="g-free"><span class="g-ic">{{ icon("free") }}</span><b>Sin visa</b><span>Entras con tu pasaporte. Te pueden pedir boleto de regreso, hotel o fondos.</span></div>
+    <div class="g-arrival"><span class="g-ic">{{ icon("arrival") }}</span><b>Visa al llegar</b><span>Se da en el aeropuerto de destino; casi siempre se paga.</span></div>
+    <div class="g-eta"><span class="g-ic">{{ icon("eta") }}</span><b>Autorización electrónica</b><span>No es visa: se pide en línea antes de volar, en minutos o días.</span></div>
+    <div class="g-evisa"><span class="g-ic">{{ icon("evisa") }}</span><b>Visa electrónica</b><span>Sí es visa, pero se tramita por internet. Pídela con tiempo.</span></div>
+  </div>
 
+  {% set kinds = [("free", "Sin visa"), ("arrival", "Visa al llegar"), ("eta", "Autorización electrónica"), ("evisa", "Visa electrónica")] %}
   {% for x in g_visas %}
-  <h2 id="{{ x.p.slug }}">Con pasaporte {{ "de " ~ x.p.name }}: {{ x.n_americas }} destinos en América sin visa consular</h2>
-  {% for key, title in [("free", "✅ Sin visa"), ("arrival", "🛬 Visa al llegar"), ("eta", "📱 Autorización electrónica"), ("evisa", "💻 Visa electrónica")] %}
+  <h2 id="{{ x.p.slug }}" class="g-pp"><img class="flag" src="/static/flags/{{ x.p.cc|lower }}.png" alt="" width="26" height="19"> Con pasaporte de {{ x.p.name }}: {{ x.n_americas }} destinos en América</h2>
+  {% for key, label in kinds %}
     {% set rows = x.groups[key] %}
     {% if rows %}
-    <h3>{{ title }} ({{ rows|length }})</h3>
-    <div class="eq-table-wrap"><table class="months">
-      <thead><tr><th>Destino</th><th>Región</th><th>Estancia</th><th>Vuelo ida y vuelta desde {{ x.p.name }}</th></tr></thead>
-      <tbody>
-      {% for r in rows %}
-        <tr>
-          <td>{% if r.url %}<a href="{{ r.url }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
-          <td>{{ r.region }}</td>
-          <td>{% if r.days %}hasta {{ r.days }} días{% else %}—{% endif %}</td>
-          <td>{% if r["from"] %}desde ${{ r["from"] }}{% else %}<span class="muted">—</span>{% endif %}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table></div>
+    <h3 class="g-group g-{{ key }}"><span class="g-ic">{{ icon(key) }}</span>{{ label }} <small>{{ rows|length }}</small></h3>
+    <ul class="grid g-grid">{% for r in rows %}{{ dest_card(r, label, key, loop.index0 + loop.length) }}{% endfor %}</ul>
     {% endif %}
   {% endfor %}
-  <p class="muted small">Precio más bajo que vimos esta semana saliendo de {{ x.p.name }}; "—" = sin vuelos baratos en nuestras búsquedas recientes.</p>
+  <p class="muted small">Precio: el vuelo ida y vuelta más barato que vimos esta semana saliendo de {{ x.p.name }}. Sin precio = sin vuelos baratos en nuestras búsquedas recientes.</p>
   {% if x.visa_needed %}
-  <p><b>Piden visa en el consulado</b> (entre otros): {{ x.visa_needed | map(attribute="name") | join(", ") }}.</p>
+  <div class="g-need"><span class="g-ic">{{ icon("visa") }}</span><div><b>Piden visa en el consulado:</b>
+    <div class="g-flags">{% for r in x.visa_needed %}<span><img class="flag" src="/static/flags/{{ r.cc }}.png" alt="" width="20" height="15" loading="lazy" onerror="this.remove()"> {{ r.name }}</span>{% endfor %}</div></div></div>
   {% endif %}
   {% set out = x.outside.free + x.outside.arrival + x.outside.eta + x.outside.evisa %}
-  {% if out %}<p>Fuera de América hay {{ out }} destinos más sin visa consular para {{ x.p.demonym }} ({{ x.outside.free }} sin visa, {{ x.outside.arrival }} con visa al llegar y {{ x.outside.eta + x.outside.evisa }} con trámite en línea). <a href="/visas/{{ x.p.slug }}">Ver la lista completa por país</a>.</p>{% endif %}
+  {% if out %}<p>Fuera de América hay <b>{{ out }} destinos más</b> sin visa consular para {{ x.p.demonym }} ({{ x.outside.free }} sin visa, {{ x.outside.arrival }} con visa al llegar y {{ x.outside.eta + x.outside.evisa }} con trámite en línea). <a href="/visas/{{ x.p.slug }}">Ver la lista completa por país</a>.</p>{% endif %}
   {% endfor %}
 
   <h2>Casos que conviene conocer</h2>
@@ -77,12 +73,12 @@
   </ul>
 
   <h2>Antes de comprar el vuelo</h2>
-  <ol>
-    <li><b>Revisa las escalas, no solo el destino.</b> Estados Unidos no tiene tránsito sin visa: una escala allí pide visa aunque no salgas del aeropuerto. Otros países también pueden pedir visa de tránsito a ciertos pasaportes. Si dudas, busca un vuelo directo o con escala en un país donde puedas entrar sin visa.</li>
-    <li><b>Mira la vigencia del pasaporte.</b> Muchos países piden que esté vigente durante toda la estadía y algunos, 6 meses más.</li>
-    <li><b>Lleva boleto de regreso y reserva de hospedaje.</b> Aunque no haya visa, migración puede pedirlos, igual que prueba de fondos.</li>
-    <li><b>Confirma si piden seguro de viaje.</b> Cuba y Argentina, por ejemplo, lo exigen o lo piden para la estadía. <a href="/requisitos">Requisitos por país</a>.</li>
-    <li><b>La aerolínea también revisa.</b> Si te falta un documento, te pueden negar el embarque y perder el boleto. Compra la tarifa con cambios si todavía esperas una visa.</li>
+  <ol class="g-check">
+    <li><span class="g-ic">{{ icon("plane") }}</span><div><b>Revisa las escalas, no solo el destino.</b> Estados Unidos no tiene tránsito sin visa: una escala allí pide visa aunque no salgas del aeropuerto. Otros países también pueden pedir visa de tránsito. Si dudas, busca un vuelo directo o con escala en un país donde puedas entrar sin visa.</div></li>
+    <li><span class="g-ic">{{ icon("passport") }}</span><div><b>Mira la vigencia del pasaporte.</b> Muchos países piden que esté vigente durante toda la estadía y algunos, 6 meses más.</div></li>
+    <li><span class="g-ic">{{ icon("hotel") }}</span><div><b>Lleva boleto de regreso y reserva de hospedaje.</b> Aunque no haya visa, migración puede pedirlos, igual que prueba de fondos.</div></li>
+    <li><span class="g-ic">{{ icon("shield") }}</span><div><b>Confirma si piden seguro de viaje.</b> Cuba y Argentina, por ejemplo, lo exigen o lo piden para la estadía. <a href="/requisitos">Requisitos por país</a>.</div></li>
+    <li><span class="g-ic">{{ icon("ticket") }}</span><div><b>La aerolínea también revisa.</b> Si te falta un documento, te pueden negar el embarque y perder el boleto. Compra la tarifa con cambios si todavía esperas una visa.</div></li>
   </ol>
 
   <section class="faq">

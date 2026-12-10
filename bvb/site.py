@@ -432,7 +432,12 @@ def build(conn, cfg: dict, ref=None) -> int:
 
     # Guías: se publican solas cuando llega su fecha (config guias.<slug>.publish_on)
     (SITE_DIR / "guias").mkdir(exist_ok=True)
-    gctx = {"g_visas": guias.visa_guide(vi_passports, vi_pairs), "g_cheap": guias.cheap_guide(route_pages),
+    photo_by_cc = {}
+    for r in xp_rows:
+        if r.get("img") and r.get("cc"):
+            photo_by_cc.setdefault(r["cc"].lower(), r["img"])
+    gctx = {"g_visas": guias.visa_guide(vi_passports, vi_pairs, photo_by_cc=photo_by_cc),
+            "g_cheap": guias.cheap_guide(route_pages),
             "g_fares": guias.fares_guide(), "vi_updated": visas.fmt_date(vi_date),
             "vi_reviewed": visas.fmt_date(requisitos.REVIEWED), "eq_reviewed": visas.fmt_date(aerolineas.REVIEWED),
             "fmt_date_es": visas.fmt_date}
