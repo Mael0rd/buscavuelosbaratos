@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% set c = g_cheap %}
+{% set faq = [
+  ("¿Cómo sé si el precio de un vuelo es bueno?",
+   "Compáralo con el precio típico de esa misma ruta, no con otras rutas ni con lo que pagaste hace años. Si está al menos un 10% por debajo de la mediana de las últimas semanas, es una buena señal; si además Google Flights lo marca como precio bajo, es una oferta."),
+  ("¿Qué mes es más barato para volar?",
+   "Depende de cada ruta." ~ (" En las rutas que seguimos, el mes más caro cuesta en promedio un " ~ c.month_spread ~ "% más que el más barato, así que cambiar de mes suele ahorrar más que cambiar de día." if c.month_spread else "")),
+  ("¿Hay un día de la semana para comprar más barato?",
+   "No hay uno fijo: los estudios que lo buscan dan resultados distintos cada año. Lo que sí sirve es comparar con el precio típico de la ruta y poner una alerta para enterarte cuando baje."),
+  ("¿Por qué el precio cambia cuando entro a comprar?",
+   "Los buscadores muestran precios guardados de búsquedas recientes y las tarifas baratas tienen pocos asientos. Por eso nosotros volvemos a verificar cada oferta en vivo antes de publicarla y la quitamos si sube."),
+] %}
+{% block title %}¿Cómo saber si un vuelo es barato de verdad? | {{ site.title }}{% endblock %}
+{% block description %}Cómo saber si un precio de vuelo es bueno: compáralo con la mediana de la ruta, el mes y lo que incluye la tarifa. Con ejemplos reales de rutas desde Latinoamérica.{% endblock %}
+{% block head %}
+  <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage",
+    "mainEntity": faq | map("faq_ld") | list} | tojson }}</script>
+  <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "Article",
+    "headline": g.title, "datePublished": g.publish_on.isoformat(), "inLanguage": "es",
+    "author": {"@type": "Organization", "name": site.title, "url": "https://" ~ site.domain ~ "/quienes-somos"},
+    "publisher": {"@type": "Organization", "name": site.title}} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<article class="info guide">
+  <p class="muted small"><a class="small-link" href="/guias">Guías</a> › Precios</p>
+  <h1>{{ g.title }}</h1>
+  <p class="lead">"Barato" no es un número: US$400 puede ser una ganga para un vuelo a Madrid y un mal precio para uno a Miami. La forma de saberlo es comparar cada precio con lo que suele costar <b>esa misma ruta</b>. Así lo hacemos nosotros cada hora con {{ "{:,}".format(c.n_routes).replace(",", ".") }} rutas, y así puedes hacerlo tú.</p>
+  <p class="muted small">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }}. Los ejemplos se actualizan solos con nuestro historial de precios.</p>
+
+  <h2>1. Compara con el precio típico de la ruta</h2>
+  <p>El precio típico es la <b>mediana</b>: la mitad de los días la ruta cuesta menos y la otra mitad, más. Es mejor que el promedio porque un par de días carísimos no la mueven. Una tarifa empieza a ser interesante cuando está <b>al menos un 10% por debajo</b> de esa mediana.</p>
+  {% if c.examples %}
+  <p>Así se ven hoy algunas rutas que seguimos desde hace semanas:</p>
+  <div class="eq-table-wrap"><table class="months">
+    <thead><tr><th>Ruta</th><th>Precio típico</th><th>Más bajo visto</th><th>Hoy</th></tr></thead>
+    <tbody>
+    {% for e in c.examples %}
+      <tr>
+        <td><a href="/vuelos/{{ e.r.slug }}">{{ e.r.origin_name }} → {{ e.r.dest_name }}</a></td>
+        <td>${{ e.typical }}</td>
+        <td>${{ e.low }} <small class="muted">({{ e.low_vs }}%)</small></td>
+        <td>${{ e.today }} <small class="muted">({{ "+" if e.vs > 0 else "" }}{{ e.vs }}%)</small></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted small">Ida y vuelta en USD, precio más bajo encontrado cada día. El porcentaje compara con el precio típico de la ruta.</p>
+  {% set e = c.examples[0] %}
+  <p>En {{ e.r.origin_name }} → {{ e.r.dest_name }}, por ejemplo, el precio típico es ${{ e.typical }} y el más bajo que vimos fue ${{ e.low }}. Una tarifa de ${{ (e.typical * 0.9)|round|int }} o menos ya está un 10% por debajo de lo normal.</p>
+  {% endif %}
+
+  <h2>2. Si no hay historial, usa la distancia</h2>
+  <p>En rutas que casi nadie vuela no hay con qué comparar. Ahí ayuda una referencia por distancia: los vuelos largos cuestan más, pero no en proporción directa (un vuelo del doble de distancia no cuesta el doble). Nosotros usamos un tope que crece más lento que los kilómetros: con él, un San José → Miami ida y vuelta por debajo de unos US$262 o un San José → Madrid por debajo de unos US$717 ya son candidatos a oferta.</p>
+
+  <h2>3. Mira el mes, no solo el día</h2>
+  <p>Cambiar de mes suele ahorrar mucho más que cambiar de día.{% if c.month_spread %} En las rutas que seguimos, el mes más caro cuesta en promedio un <b>{{ c.month_spread }}% más</b> que el más barato.{% endif %}{% if c.examples %} En {{ c.examples[0].r.origin_name }} → {{ c.examples[0].r.dest_name }}, {{ c.examples[0].m_min[0] }} sale en ${{ c.examples[0].m_min[1]|round|int }} y {{ c.examples[0].m_max[0] }} en ${{ c.examples[0].m_max[1]|round|int }}.{% endif %} Cada página de ruta muestra el precio por mes, y <a href="/cuando-viajar">¿Cuándo es más barato viajar?</a> lo resume por destino junto con el clima.</p>
+
+  <h2>4. Suma lo que de verdad vas a pagar</h2>
+  <p>Un pasaje barato deja de serlo si la tarifa no incluye lo que necesitas. Antes de comparar, suma:</p>
+  <ul>
+    <li><b>Equipaje:</b> muchas tarifas básicas solo incluyen un bolso pequeño. <a href="/equipaje">Qué incluye la tarifa más barata de cada aerolínea</a>.</li>
+    <li><b>Asiento y cambios:</b> elegir asiento o cambiar la fecha puede costar aparte.</li>
+    <li><b>Escalas:</b> una escala larga o de noche puede significar hotel o comida. Y si la escala es en un país que te pide visa, también cuenta.</li>
+    <li><b>Aeropuerto:</b> un aeropuerto más lejano puede sumar transporte.</li>
+  </ul>
+
+  <h2>5. Confirma el precio antes de emocionarte</h2>
+  <p>Los buscadores muestran precios guardados de búsquedas de horas o días atrás, y las tarifas baratas tienen pocos asientos. Por eso nosotros, antes de publicar una oferta, la verificamos en vivo en Google Flights: si Google la marca como <b>precio bajo</b>, se publica; si dice "típico" o "alto", no. Y si después sube, la quitamos. <a href="/como-verificamos">Cómo verificamos los precios</a>.</p>
+
+  <h2>Resumen rápido</h2>
+  <div class="g-stat">
+    <div><b>−10%</b><span>o más bajo la mediana de la ruta</span></div>
+    <div><b>Mes</b><span>compara meses antes que días</span></div>
+    <div><b>Total</b><span>suma maletas, asiento y escalas</span></div>
+    <div><b>En vivo</b><span>confirma antes de pagar</span></div>
+  </div>
+
+  <section class="faq">
+  <h2>Preguntas frecuentes</h2>
+  {% for q, a in faq %}<details{% if loop.first %} open{% endif %}><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}
+  </section>
+
+  <p><a class="cta" href="/">Ver ofertas verificadas de hoy</a> <a class="alert-link" href="/alertas">🔔 Avísame cuando baje mi ruta</a></p>
+</article>
+{% endblock %}

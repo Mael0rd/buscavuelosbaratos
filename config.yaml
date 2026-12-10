@@ -411,3 +411,31 @@ dest_images:
   LON: https://images.unsplash.com/photo-1486299267070-83823f5448dd?auto=format&fit=crop&w=800&q=70
   ROM: https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=800&q=70
   AMS: https://images.unsplash.com/photo-1584003564911-a7a321c84e1c?auto=format&fit=crop&w=800&q=70
+
+# Guías escritas a mano (/guias/<slug>). Se publican solas el día de publish_on (la corrida de
+# cada hora las genera desde esa fecha; antes no existen ni salen en el sitemap). Una por semana.
+guias:
+  visas-cubanos-venezolanos:
+    title: "Visas para cubanos y venezolanos: los destinos más fáciles en América"
+    summary: "A qué países de América se puede viajar sin visa, con visa al llegar o en línea, con precios de vuelos reales."
+    template: guia_visas_cu_ve.html
+    publish_on: 2026-12-10
+    og_title: "Visas para cubanos y venezolanos"
+    og_sub: "Los destinos más fáciles desde América"
+    tone: 3
+  como-saber-si-un-vuelo-es-barato:
+    title: "¿Cómo saber si un vuelo es barato de verdad?"
+    summary: "El método que usamos cada hora: precio típico de la ruta, distancia, mes y lo que incluye la tarifa."
+    template: guia_vuelo_barato.html
+    publish_on: 2026-12-17
+    og_title: "¿Cómo saber si un vuelo es barato?"
+    og_sub: "El método que usamos cada hora, con ejemplos reales"
+    tone: 1
+  tarifas-basicas-aerolineas:
+    title: "Tarifas básicas en Latinoamérica: qué incluye la más barata de cada aerolínea"
+    summary: "Artículo personal, equipaje de mano y maleta: qué trae la tarifa de entrada de 11 aerolíneas y cuándo conviene."
+    template: guia_tarifas_basicas.html
+    publish_on: 2026-12-24
+    og_title: "Tarifas básicas: qué incluye cada aerolínea"
+    og_sub: "Avianca, Copa, LATAM, Volaris, JetSMART y más"
+    tone: 4

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% set f = g_fares %}
+{% set faq = [
+  ("¿Qué incluye la tarifa más barata de una aerolínea?",
+   "Siempre un artículo personal (bolso o mochila pequeña que va debajo del asiento). El equipaje de mano para el compartimento superior lo incluyen " ~ (f.with_carry | map(attribute="a.name") | join(", ")) ~ "; no lo incluyen " ~ (f.without_carry | map(attribute="a.name") | join(", ")) ~ ". Ninguna incluye maleta en bodega en su tarifa más barata."),
+  ("¿Cuándo conviene la tarifa básica?",
+   "Cuando viajas pocos días con poco equipaje que cabe en un artículo personal (o en el equipaje de mano, si tu aerolínea lo incluye). Si vas a llevar maleta, compara el total con la tarifa siguiente: muchas veces sale casi igual."),
+  ("¿Es mejor pagar la maleta al comprar o en el aeropuerto?",
+   "Casi siempre conviene pagarla al comprar o antes de ir al aeropuerto: en la mayoría de las aerolíneas el equipaje cuesta más cuanto más tarde lo agregas, y en el mostrador suele ser lo más caro."),
+] %}
+{% block title %}Tarifas básicas en Latinoamérica: qué incluye cada aerolínea | {{ site.title }}{% endblock %}
+{% block description %}Qué incluye la tarifa más barata de Avianca, Copa, LATAM, Aeroméxico, Volaris, Viva Aerobus, JetSMART, Sky, Arajet, Wingo y JetBlue, y cómo saber si te conviene.{% endblock %}
+{% block head %}
+  <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage",
+    "mainEntity": faq | map("faq_ld") | list} | tojson }}</script>
+  <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "Article",
+    "headline": g.title, "datePublished": g.publish_on.isoformat(), "inLanguage": "es",
+    "author": {"@type": "Organization", "name": site.title, "url": "https://" ~ site.domain ~ "/quienes-somos"},
+    "publisher": {"@type": "Organization", "name": site.title}} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<article class="info guide">
+  <p class="muted small"><a class="small-link" href="/guias">Guías</a> › Equipaje</p>
+  <h1>{{ g.title }}</h1>
+  <p class="lead">La tarifa más barata casi nunca es la misma cosa en dos aerolíneas. En algunas incluye equipaje de mano; en otras solo un bolso que cabe debajo del asiento. Esta guía compara la tarifa de entrada de {{ f.rows|length }} aerolíneas que vuelan en Latinoamérica y te ayuda a decidir si te conviene.</p>
+  <p class="muted small">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }}. Datos revisados a mano en las páginas oficiales de cada aerolínea el {{ eq_reviewed }}; las reglas cambian seguido, revísalas al comprar.</p>
+
+  <h2>Las tres piezas de equipaje</h2>
+  <ul>
+    <li><b>Artículo personal:</b> bolso, mochila pequeña o maletín que va <b>debajo del asiento</b>. Lo incluyen todas las tarifas.</li>
+    <li><b>Equipaje de mano:</b> la maleta pequeña de cabina que va en el <b>compartimento superior</b>, normalmente de 10 kg. Aquí está la gran diferencia entre aerolíneas.</li>
+    <li><b>Maleta en bodega:</b> la que se documenta en el mostrador, normalmente de 23 kg. Ninguna tarifa básica la incluye.</li>
+  </ul>
+
+  <h2>Qué incluye la tarifa más barata de cada aerolínea</h2>
+  <div class="eq-table-wrap"><table class="months eq-table">
+    <thead><tr><th>Aerolínea</th><th>Tarifa más barata</th><th>Artículo personal</th><th>Equipaje de mano</th><th>Maleta en bodega</th></tr></thead>
+    <tbody>
+    {% for r in f.rows %}
+      <tr>
+        <td><a href="/equipaje/{{ r.a.slug }}">{{ r.a.name }}</a></td>
+        <td>{{ r.fare }}</td>
+        <td>{{ "✅" if r.personal else "❌" }}</td>
+        <td>{{ "✅" if r.carry else "❌" }}</td>
+        <td>{{ "✅" if r.checked else "❌" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  <h3>Incluyen equipaje de mano en la tarifa más barata</h3>
+  <ul>{% for r in f.with_carry %}<li><b>{{ r.a.name }}</b>, tarifa {{ r.fare }}: {{ r.note }}</li>{% endfor %}</ul>
+  <h3>Solo artículo personal en la tarifa más barata</h3>
+  <ul>{% for r in f.without_carry %}<li><b>{{ r.a.name }}</b>, tarifa {{ r.fare }}: {{ r.note }}</li>{% endfor %}</ul>
+
+  <h2>¿Te conviene la tarifa básica?</h2>
+  <ol>
+    <li><b>¿Todo tu equipaje cabe en un bolso debajo del asiento?</b> Entonces la tarifa básica casi siempre es la mejor opción, en cualquier aerolínea. Revisa las medidas exactas: varían bastante (<a href="/equipaje">verificador de medidas</a>).</li>
+    <li><b>¿Necesitas una maleta de cabina?</b> Si tu aerolínea la incluye en la tarifa básica, listo. Si no, suma lo que cuesta agregarla y compara con la tarifa siguiente, que a veces la incluye junto con otras ventajas.</li>
+    <li><b>¿Vas a documentar maleta?</b> Ninguna tarifa básica la incluye: compara el total (tarifa + maleta) entre aerolíneas, no solo el precio del pasaje. Una aerolínea tradicional puede salir más barata que una de bajo costo cuando sumas el equipaje.</li>
+    <li><b>¿Puede cambiar tu plan?</b> Las tarifas básicas suelen tener cambios caros o no permitirlos. Si no estás seguro de las fechas, la tarifa con cambios puede ahorrarte dinero.</li>
+  </ol>
+
+  <div class="note-box"><b>Truco:</b> agrega el equipaje al comprar o antes de ir al aeropuerto. En la mayoría de las aerolíneas, cuanto más tarde lo pagas, más caro sale, y en el mostrador suele ser lo más caro.</div>
+
+  <section class="faq">
+  <h2>Preguntas frecuentes</h2>
+  {% for q, a in faq %}<details{% if loop.first %} open{% endif %}><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}
+  </section>
+
+  <p><a class="cta" href="/equipaje">¿Cabe mi equipaje? Revisar medidas</a> <a class="alert-link" href="/">Ver ofertas de hoy</a></p>
+</article>
+{% endblock %}

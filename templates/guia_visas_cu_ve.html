@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% set cu = g_visas[0] if g_visas else None %}{% set ve = g_visas[1] if g_visas|length > 1 else None %}
+{% set faq = [] %}
+{% for x in g_visas %}
+  {% set free = x.groups.free | map(attribute="name") | list %}
+  {% set _ = faq.append(("¿A qué países de América pueden viajar los " ~ x.p.demonym ~ " sin visa?",
+      ("Con pasaporte de " ~ x.p.name ~ " se entra sin visa a " ~ free|length ~ " países y territorios de América: " ~ free[:12]|join(", ") ~ (" y otros" if free|length > 12 else "") ~ ". " if free else "En América casi todos los destinos piden algún trámite a los " ~ x.p.demonym ~ ". ")
+      ~ "Otros " ~ (x.n_americas - free|length) ~ " dan la visa al llegar o la tramitan en línea (datos del " ~ vi_updated ~ ", con cambios oficiales posteriores).")) %}
+{% endfor %}
+{% set _ = faq.append(("¿Necesito visa para hacer escala en Estados Unidos?",
+    "Sí, si tu pasaporte no está en el Programa de Exención de Visas: Estados Unidos no tiene tránsito sin visa, así que una escala allí pide visa aunque no salgas del aeropuerto. Prefiere vuelos con escala en países donde puedas entrar o hacer tránsito sin visa.")) %}
+{% set _ = faq.append(("¿Los cubanos y venezolanos necesitan visa para Nicaragua?",
+    "Sí: desde la Disposición 002-2026 (16 de febrero de 2026), Nicaragua pide a cubanos y venezolanos una visa consultada, sin costo y que se tramita en línea, antes de viajar.")) %}
+{% block title %}Visas para cubanos y venezolanos: destinos fáciles en América | {{ site.title }}{% endblock %}
+{% block description %}A qué países de América pueden viajar cubanos y venezolanos sin visa, con visa al llegar o con visa electrónica, con precios de vuelos reales y qué revisar antes de comprar.{% endblock %}
+{% block head %}
+  <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage",
+    "mainEntity": faq | map("faq_ld") | list} | tojson }}</script>
+  <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "Article",
+    "headline": g.title, "datePublished": g.publish_on.isoformat(), "inLanguage": "es",
+    "author": {"@type": "Organization", "name": site.title, "url": "https://" ~ site.domain ~ "/quienes-somos"},
+    "publisher": {"@type": "Organization", "name": site.title}} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<article class="info guide">
+  <p class="muted small"><a class="small-link" href="/guias">Guías</a> › Visas</p>
+  <h1>{{ g.title }}</h1>
+  <p class="lead">Con pasaporte cubano o venezolano casi siempre hay que planear más que con otros pasaportes de la región. Pero hay destinos en América donde basta el pasaporte, o donde la visa se saca al llegar o en línea. Aquí están, con lo que cuesta llegar según nuestras búsquedas de vuelos.</p>
+  <p class="muted small">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }}. Datos de visas al {{ vi_updated }}, con cambios oficiales posteriores revisados a mano (última revisión: {{ vi_reviewed }}).</p>
+
+  <div class="note-box">
+    <b>Antes de comprar:</b> las reglas de migración cambian, a veces sin aviso, y pueden depender de tu caso (residencia, visas que ya tengas, motivo del viaje). Usa esta guía para elegir destino y confirma siempre con el consulado o la autoridad migratoria del país antes de pagar el vuelo.
+  </div>
+
+  <h2>Qué significa cada tipo de trámite</h2>
+  <ul>
+    <li><b>Sin visa:</b> entras como turista con tu pasaporte. Aun así te pueden pedir boleto de regreso, reserva de hotel o prueba de que puedes pagar tu estadía.</li>
+    <li><b>Visa al llegar:</b> la visa se da en el aeropuerto de destino; casi siempre se paga una tarifa.</li>
+    <li><b>Autorización electrónica:</b> no es una visa, pero se pide en línea antes de volar y suele aprobarse en minutos o días.</li>
+    <li><b>Visa electrónica:</b> sí es una visa, pero se tramita por internet, sin ir a la embajada. Pídela con tiempo.</li>
+  </ul>
+
+  {% for x in g_visas %}
+  <h2 id="{{ x.p.slug }}">Con pasaporte {{ "de " ~ x.p.name }}: {{ x.n_americas }} destinos en América sin visa consular</h2>
+  {% for key, title in [("free", "✅ Sin visa"), ("arrival", "🛬 Visa al llegar"), ("eta", "📱 Autorización electrónica"), ("evisa", "💻 Visa electrónica")] %}
+    {% set rows = x.groups[key] %}
+    {% if rows %}
+    <h3>{{ title }} ({{ rows|length }})</h3>
+    <div class="eq-table-wrap"><table class="months">
+      <thead><tr><th>Destino</th><th>Región</th><th>Estancia</th><th>Vuelo ida y vuelta desde {{ x.p.name }}</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{% if r.url %}<a href="{{ r.url }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+          <td>{{ r.region }}</td>
+          <td>{% if r.days %}hasta {{ r.days }} días{% else %}—{% endif %}</td>
+          <td>{% if r["from"] %}desde ${{ r["from"] }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% endif %}
+  {% endfor %}
+  <p class="muted small">Precio más bajo que vimos esta semana saliendo de {{ x.p.name }}; "—" = sin vuelos baratos en nuestras búsquedas recientes.</p>
+  {% if x.visa_needed %}
+  <p><b>Piden visa en el consulado</b> (entre otros): {{ x.visa_needed | map(attribute="name") | join(", ") }}.</p>
+  {% endif %}
+  {% set out = x.outside.free + x.outside.arrival + x.outside.eta + x.outside.evisa %}
+  {% if out %}<p>Fuera de América hay {{ out }} destinos más sin visa consular para {{ x.p.demonym }} ({{ x.outside.free }} sin visa, {{ x.outside.arrival }} con visa al llegar y {{ x.outside.eta + x.outside.evisa }} con trámite en línea). <a href="/visas/{{ x.p.slug }}">Ver la lista completa por país</a>.</p>{% endif %}
+  {% endfor %}
+
+  <h2>Casos que conviene conocer</h2>
+  <ul>
+    <li><b>Nicaragua:</b> desde la Disposición 002-2026 (16 de febrero de 2026) pide a cubanos y venezolanos una <b>visa consultada</b>: sin costo y en línea, pero hay que tenerla aprobada antes de viajar.</li>
+    <li><b>México:</b> quien tiene una visa vigente de Estados Unidos, Canadá, Japón, Reino Unido o del espacio Schengen puede entrar como turista sin visa mexicana. Otros países de la región tienen reglas parecidas: revisa la página de cada destino.</li>
+    <li><b>Cuba como destino (para venezolanos):</b> además de la visa o tarjeta del turista, se llena el formulario electrónico D'Viajeros y se exige seguro médico de viaje. <a href="/requisitos/cuba">Requisitos para viajar a Cuba</a>.</li>
+  </ul>
+
+  <h2>Antes de comprar el vuelo</h2>
+  <ol>
+    <li><b>Revisa las escalas, no solo el destino.</b> Estados Unidos no tiene tránsito sin visa: una escala allí pide visa aunque no salgas del aeropuerto. Otros países también pueden pedir visa de tránsito a ciertos pasaportes. Si dudas, busca un vuelo directo o con escala en un país donde puedas entrar sin visa.</li>
+    <li><b>Mira la vigencia del pasaporte.</b> Muchos países piden que esté vigente durante toda la estadía y algunos, 6 meses más.</li>
+    <li><b>Lleva boleto de regreso y reserva de hospedaje.</b> Aunque no haya visa, migración puede pedirlos, igual que prueba de fondos.</li>
+    <li><b>Confirma si piden seguro de viaje.</b> Cuba y Argentina, por ejemplo, lo exigen o lo piden para la estadía. <a href="/requisitos">Requisitos por país</a>.</li>
+    <li><b>La aerolínea también revisa.</b> Si te falta un documento, te pueden negar el embarque y perder el boleto. Compra la tarifa con cambios si todavía esperas una visa.</li>
+  </ol>
+
+  <section class="faq">
+  <h2>Preguntas frecuentes</h2>
+  {% for q, a in faq %}<details{% if loop.first %} open{% endif %}><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}
+  </section>
+
+  <p class="muted small">Fuentes: base pública de Passport Index (datos al {{ vi_updated }}) y cambios oficiales posteriores publicados por cada gobierno, revisados a mano. <a class="small-link" href="/quienes-somos#metodo">Cómo armamos esta información</a>.{% if site.contact_email %} ¿Ves un dato desactualizado? Escríbenos a <a class="small-link" href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>.{% endif %}</p>
+
+  <p><a class="cta" href="/visas">Ver visas por pasaporte</a> <a class="alert-link" href="/alertas">🔔 Crear una alerta de vuelos</a></p>
+</article>
+{% endblock %}

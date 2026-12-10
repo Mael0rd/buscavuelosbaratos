@@ -41,3 +41,14 @@ def test_pagina_que_desaparece_no_da_404(tmp_path, monkeypatch):
     assert site.stub_missing(c, {"/requisitos": "b"}, "x.com") == 1
     html = (tmp_path / "requisitos" / "aruba.html").read_text()
     assert "noindex" in html and 'url=/requisitos"' in html
+
+
+def test_guias_se_publican_en_su_fecha():
+    from datetime import date
+    from bvb import guias
+    cfg = {"guias": {"a": {"publish_on": date(2026, 12, 10)}, "b": {"publish_on": "2026-12-17"},
+                     "c": {"publish_on": date(2026, 12, 24)}}}
+    assert [g["slug"] for g in guias.published(cfg, date(2026, 12, 9))] == []
+    assert [g["slug"] for g in guias.published(cfg, date(2026, 12, 10))] == ["a"]
+    assert [g["slug"] for g in guias.published(cfg, date(2026, 12, 20))] == ["b", "a"]
+    assert guias.published(cfg, date(2026, 12, 24))[0]["url"] == "/guias/c"

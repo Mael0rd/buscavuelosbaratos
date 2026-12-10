@@ -10,7 +10,7 @@ from datetime import date, datetime, timezone
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from .config import SITE_DIR, STATIC_DIR, TEMPLATES_DIR
-from . import aerolineas, clima, countrypage, explorer, extras, feriados, fx, geo, hubs, requisitos, visas, ogimage, routes, telegram, temporada, whatsapp
+from . import aerolineas, clima, countrypage, explorer, extras, feriados, fx, geo, guias, hubs, requisitos, visas, ogimage, routes, telegram, temporada, whatsapp
 from .fetch import with_subid
 from .verify import web_visible
 from .copywriter import fmt_date, fmt_stops, savings_pct
@@ -208,7 +208,9 @@ def build(conn, cfg: dict, ref=None) -> int:
 
     css = STATIC_DIR / "style.css"
     asset_v = hashlib.sha1(css.read_bytes()).hexdigest()[:8] if css.exists() else "1"
+    guias_pub = guias.published(cfg)
     ctx = {"site": cfg["site"], "asset_v": asset_v, "countries": countries, "total": len(deals),
+           "guias_pub": guias_pub,
            "per_home": PER_COUNTRY_HOME,
            "origin_names": cfg.get("origin_names", {}),
            "geo_countries": {cid: {"cc": c["cc"], "tz": cfg.get("timezones", {}).get(cid, []),
@@ -428,6 +430,18 @@ def build(conn, cfg: dict, ref=None) -> int:
                  "Medidas, peso y qué incluye cada tarifa", tone=4, kicker="Equipaje y tarifas")
         write(f"equipaje/{a['slug']}.html", "equipaje_aerolinea.html", a=a, og=img, **eq_ctx)
 
+    # Guías: se publican solas cuando llega su fecha (config guias.<slug>.publish_on)
+    (SITE_DIR / "guias").mkdir(exist_ok=True)
+    gctx = {"g_visas": guias.visa_guide(vi_passports, vi_pairs), "g_cheap": guias.cheap_guide(route_pages),
+            "g_fares": guias.fares_guide(), "vi_updated": visas.fmt_date(vi_date),
+            "vi_reviewed": visas.fmt_date(requisitos.REVIEWED), "eq_reviewed": visas.fmt_date(aerolineas.REVIEWED),
+            "fmt_date_es": visas.fmt_date}
+    for g in guias_pub:
+        img = og(f"guia-{g['slug']}", ogimage.page_image, g["og_title"], g["og_sub"], tone=g.get("tone", 2),
+                 kicker="Guía")
+        write(f"guias/{g['slug']}.html", g["template"], g=g, title=g["title"], og=img, **gctx)
+    write("guias.html", "guias.html", title="Guías para viajar barato desde Latinoamérica")
+
     for page, title in INFO_PAGES.items():
         write(f"{page}.html", f"{page}.html", title=title)
     write("404.html", "404.html", page_path=None)
@@ -469,6 +483,7 @@ def build(conn, cfg: dict, ref=None) -> int:
     base = f"https://{cfg['site']['domain']}"
     today = date.today().isoformat()
     urls = ([(f"{base}/", today), (f"{base}/alertas", None)] + [(f"{base}/{p}", None) for p in INFO_PAGES]
+            + [(f"{base}/guias", None)] + [(f"{base}{g['url']}", None) for g in guias_pub]
             + [(f"{base}/pais/{c['id']}", today) for c in countries]
             + [(f"{base}/desde/{o['slug']}", today) for o in origins]
             + [(f"{base}/destino/{s}", today) for s, h in destinations.items() if h["indexable"]]

@@ -725,3 +725,17 @@ table.dests td:first-child a { color: var(--accent); font-weight: 600; }
 .vi-req { display: flex; gap: .7rem; align-items: center; border-radius: 14px; padding: .8rem 1rem; color: #fff; margin: 0 0 1rem;
   background: linear-gradient(135deg, #0f766e, #1e3a8a); }
 .vi-req span:first-child { font-size: 1.5rem; }
+
+/* Guías (/guias/<slug>) */
+.guide { max-width: 80ch; }
+.guide h3 { font-size: 1rem; margin: 1.25rem 0 .4rem; }
+.guide .note-box { border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); padding: .75rem 1rem; border-radius: 8px; margin: 1rem 0; }
+.guide table.months td:last-child { white-space: nowrap; }
+.guide ol li, .guide ul li { margin: .35rem 0; }
+.guide .g-stat { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: 1rem 0; }
+.guide .g-stat div { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; }
+.guide .g-stat b { display: block; font-size: 1.35rem; }
+.guide .g-stat span { color: var(--muted); font-size: .85rem; }
+.guias-list { list-style: none; padding: 0; }
+.guias-list li { border-bottom: 1px solid var(--line); padding: .8rem 0; }
+.guias-list a { font-weight: 700; }
