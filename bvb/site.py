@@ -457,6 +457,10 @@ def build(conn, cfg: dict, ref=None) -> int:
             f'<a href="{target}">Ver precios actuales de la ruta</a>.</p></body></html>', encoding="utf-8")
     for f in fe_all[fe_years[0]]:  # feriados del año anterior: a la página del año actual
         redirects.insert(0, f"/feriados/{f['id']}-{fe_years[0] - 1} /feriados/{f['slug']} 301")
+    for src, dst in (seo.get("legacy_redirects") or {}).items():
+        f = SITE_DIR / (src.strip("/") + ".html")
+        if src.strip("/") and not f.exists() and not (SITE_DIR / src.strip("/") / "index.html").exists():
+            redirects.insert(0, f"{src} {dst} 301")
     redirects = redirects[:1900]
     (SITE_DIR / "_redirects").write_text("\n".join(redirects) + ("\n" if redirects else ""))
 

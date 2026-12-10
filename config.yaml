@@ -5,6 +5,7 @@ site:
   tagline: "Ofertas de vuelos desde Latinoamérica, detectadas automáticamente"
   currency: usd
   contact_email: contacto@buscavuelosbaratos.com
+  # blog_url: /blog   # el enlace "Blog" del encabezado aparece cuando el blog exista
 
 # Países de salida (sección de la web) y sus ciudades de salida (códigos IATA de ciudad).
 # term: cómo se buscan los boletos en ese país (pasajes, tiquetes, boletos de avión...), para el SEO.
@@ -87,6 +88,16 @@ seo:
   route_index_start: 2026-12-01
   route_index_initial: 40
   route_index_per_week: 20
+  # URLs viejas que Google encontró con 404 (Search Console, 10-dic-2026). Solo se usan si la
+  # página no existe en esta corrida; las que desaparezcan de ahora en adelante ya dejan una página mínima.
+  legacy_redirects:
+    /vuelos/: /a-donde-volar
+    /vuelos: /a-donde-volar
+    /destino/: /cuando-viajar
+    /destino: /cuando-viajar
+    /blog: /
+    /cuando-viajar/quebec-yqb: /destino/quebec-yqb
+    /visas/ecuatorianos/puerto-rico: /visas/ecuatorianos
   stub_days: 365        # ofertas terminadas: su URL manda a la página de la ruta durante 1 año (nunca 404)
   # Páginas de visa que ya recibieron clics desde Google (Search Console, 23-oct a 29-nov-2026):
   # siguen indexables aunque no tengan nota propia.
