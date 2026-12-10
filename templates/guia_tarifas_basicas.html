@@ -44,7 +44,7 @@
   <ul class="g-air">
   {% for r in f.rows %}
     <li class="{{ 'has-carry' if r.carry else 'no-carry' }}"><a href="/equipaje/{{ r.a.slug }}">
-      <div class="g-air-head"><img class="flag" src="/static/flags/{{ r.a.cc }}.png" alt="" width="20" height="15" loading="lazy"><b>{{ r.a.name }}</b><span class="stops">{{ r.a.kind }}</span></div>
+      <div class="g-air-head"><img class="flag" src="/static/flags/svg/{{ r.a.cc }}.svg" alt="" width="20" height="15" loading="lazy"><b>{{ r.a.name }}</b><span class="stops">{{ r.a.kind }}</span></div>
       <div class="g-air-fare">Tarifa <b>{{ r.fare }}</b></div>
       <div class="g-air-bags">
         {% for ok, ic, lb in [(r.personal, "personal", "Personal"), (r.carry, "carry", "De mano"), (r.checked, "checked", "Bodega")] %}
@@ -61,7 +61,7 @@
   <p>Es lo único que trae siempre la tarifa básica, y su tamaño cambia mucho de una aerolínea a otra. Volumen máximo según las medidas publicadas:</p>
   <div class="g-size">
     {% for r in f.by_size %}
-    <div><span class="g-size-name"><img class="flag" src="/static/flags/{{ r.a.cc }}.png" alt="" width="20" height="15" loading="lazy"> {{ r.a.name }}</span>
+    <div><span class="g-size-name"><img class="flag" src="/static/flags/svg/{{ r.a.cc }}.svg" alt="" width="20" height="15" loading="lazy"> {{ r.a.name }}</span>
       <span class="g-size-bar"><span style="width: {{ r.pbar }}%"></span></span>
       <span class="g-size-val">{{ r.pdims|join(" × ") }} cm <small>({{ r.pvol|round|int }} L)</small></span></div>
     {% endfor %}

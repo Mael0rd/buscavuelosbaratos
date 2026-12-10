@@ -30,14 +30,16 @@
 {% macro dest_card(r, kind_label, kind, i) -%}
 <li class="card g-dest g-{{ kind }}"><a href="{{ r.url or '/visas' }}">
   <div class="card-img tone-{{ i % 6 }}">
-    {% if r.img %}<img src="{{ r.img }}" alt="{{ r.name }}" loading="lazy" width="400" height="190" onerror="this.remove()">
-    {% else %}<img class="g-bigflag" src="/static/flags/{{ r.cc }}.png" alt="" loading="lazy" width="96" height="72" onerror="this.remove()">{% endif %}
-    <span class="card-ctry"><img class="flag" src="/static/flags/{{ r.cc }}.png" alt="" width="20" height="15" loading="lazy" onerror="this.remove()"> {{ r.region }}</span>
+    {# La bandera siempre está debajo: si la foto no existe o no carga, se ve la bandera #}
+    <img class="g-bigflag" src="/static/flags/svg/{{ r.cc }}.svg" alt="" loading="lazy" width="96" height="72" onerror="this.remove()">
+    {% if r.img %}<img class="g-photo" src="{{ r.img }}" alt="{{ r.name }}" loading="lazy" width="400" height="190" onerror="this.remove()">{% endif %}
+    <span class="card-ctry"><img class="flag" src="/static/flags/svg/{{ r.cc }}.svg" alt="" width="20" height="15" loading="lazy" onerror="this.remove()"> {{ r.region }}</span>
     {% if r["from"] %}<span class="card-pill">desde ${{ r["from"] }}</span>{% endif %}
   </div>
   <div class="card-body">
     <h3 class="route">{{ r.name }}</h3>
     <div class="g-kind"><span class="g-ic">{{ icon(kind) }}</span>{{ kind_label }}{% if r.days %} · hasta {{ r.days }} días{% endif %}</div>
+    {% if r["from"] %}<div class="g-price-m">Vuelos desde <b>${{ r["from"] }}</b></div>{% endif %}
   </div>
 </a></li>
 {%- endmacro %}

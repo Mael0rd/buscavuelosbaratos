@@ -29,7 +29,7 @@
     <h1>{{ g.title }}</h1>
     <p>Destinos de América donde basta el pasaporte, o donde la visa se saca al llegar o en línea, con lo que cuesta llegar.</p>
     <div class="g-hero-stats">
-      {% for x in g_visas %}<div><img class="flag" src="/static/flags/{{ x.p.cc|lower }}.png" alt="" width="32" height="24"><b>{{ x.n_americas }}</b><span>destinos para {{ x.p.demonym }} sin ir al consulado</span></div>{% endfor %}
+      {% for x in g_visas %}<div><img class="flag" src="/static/flags/svg/{{ x.p.cc|lower }}.svg" alt="" width="32" height="24"><b>{{ x.n_americas }}</b><span>destinos para {{ x.p.demonym }} sin ir al consulado</span></div>{% endfor %}
     </div>
   </header>
   <p class="muted small g-meta">Publicado el {{ fmt_date_es(g.publish_on.isoformat()) }} · Datos de visas al {{ vi_updated }}, con cambios oficiales posteriores revisados a mano (última revisión: {{ vi_reviewed }}).</p>
@@ -48,7 +48,7 @@
 
   {% set kinds = [("free", "Sin visa"), ("arrival", "Visa al llegar"), ("eta", "Autorización electrónica"), ("evisa", "Visa electrónica")] %}
   {% for x in g_visas %}
-  <h2 id="{{ x.p.slug }}" class="g-pp"><img class="flag" src="/static/flags/{{ x.p.cc|lower }}.png" alt="" width="26" height="19"> Con pasaporte de {{ x.p.name }}: {{ x.n_americas }} destinos en América</h2>
+  <h2 id="{{ x.p.slug }}" class="g-pp"><img class="flag" src="/static/flags/svg/{{ x.p.cc|lower }}.svg" alt="" width="26" height="19"> Con pasaporte de {{ x.p.name }}: {{ x.n_americas }} destinos en América</h2>
   {% for key, label in kinds %}
     {% set rows = x.groups[key] %}
     {% if rows %}
@@ -59,7 +59,7 @@
   <p class="muted small">Precio: el vuelo ida y vuelta más barato que vimos esta semana saliendo de {{ x.p.name }}. Sin precio = sin vuelos baratos en nuestras búsquedas recientes.</p>
   {% if x.visa_needed %}
   <div class="g-need"><span class="g-ic">{{ icon("visa") }}</span><div><b>Piden visa en el consulado:</b>
-    <div class="g-flags">{% for r in x.visa_needed %}<span><img class="flag" src="/static/flags/{{ r.cc }}.png" alt="" width="20" height="15" loading="lazy" onerror="this.remove()"> {{ r.name }}</span>{% endfor %}</div></div></div>
+    <div class="g-flags">{% for r in x.visa_needed %}<span><img class="flag" src="/static/flags/svg/{{ r.cc }}.svg" alt="" width="20" height="15" loading="lazy" onerror="this.remove()"> {{ r.name }}</span>{% endfor %}</div></div></div>
   {% endif %}
   {% set out = x.outside.free + x.outside.arrival + x.outside.eta + x.outside.evisa %}
   {% if out %}<p>Fuera de América hay <b>{{ out }} destinos más</b> sin visa consular para {{ x.p.demonym }} ({{ x.outside.free }} sin visa, {{ x.outside.arrival }} con visa al llegar y {{ x.outside.eta + x.outside.evisa }} con trámite en línea). <a href="/visas/{{ x.p.slug }}">Ver la lista completa por país</a>.</p>{% endif %}

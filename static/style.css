@@ -847,3 +847,35 @@ table.dests td:first-child a { color: var(--accent); font-weight: 600; }
 .card-img img.g-bigflag { inset: auto; left: 50%; top: 46%; width: 84px; height: 63px; transform: translate(-50%, -50%) rotate(-4deg);
   border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.3); object-fit: cover; }
 .card a:hover .card-img img.g-bigflag { transform: translate(-50%, -50%) rotate(0deg) scale(1.05); }
+
+.g-price-m { display: none; }
+@media (max-width: 640px) {
+  .g-legend { grid-template-columns: 1fr 1fr; }
+  .g-legend > div { padding: .7rem; font-size: .82rem; }
+  .g-hero-stats { grid-template-columns: 1fr 1fr; }
+  .g-hero-stats b { font-size: 1.5rem; }
+  /* destinos: filas compactas (bandera o foto a la izquierda) en lugar de tarjetas grandes */
+  .g-grid { grid-template-columns: 1fr; gap: .45rem; }
+  .g-grid .card a { flex-direction: row; align-items: stretch; }
+  .g-grid .card a:hover { transform: none; }
+  .g-grid .card-img { height: auto; min-height: 64px; width: 84px; flex: 0 0 84px; }
+  .g-grid .card-img::after { display: none; }
+  .g-grid .card-ctry, .g-grid .card-pill { display: none; }
+  .g-grid .card-img img.g-bigflag { width: 48px; height: 36px; top: 50%; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .g-grid .card-body { padding: .55rem .75rem; justify-content: center; }
+  .g-grid .route { font-size: .95rem; }
+  .g-kind { margin-top: .2rem; }
+  .g-price-m { display: block; font-size: .8rem; color: var(--muted); margin-top: .15rem; }
+  .g-price-m b { color: var(--accent); }
+  .g-air { grid-template-columns: 1fr; }
+}
+.card-img img.g-photo { z-index: 0; }
+.g-steps .step:last-child::after { display: none; }
+@media (max-width: 640px) {
+  .g-bags > div { display: grid; grid-template-columns: 44px 1fr; column-gap: .75rem; row-gap: .1rem; padding: .75rem; font-size: .85rem; }
+  .g-bag { width: 44px; height: 44px; grid-row: span 2; }
+  .g-bag svg { width: 24px; height: 24px; }
+  .g-air a { padding: .75rem; gap: .3rem; }
+  .g-air-bags > span { padding: .35rem .2rem .3rem; }
+  .g-check li { padding: .7rem; gap: .6rem; font-size: .92rem; }
+}
