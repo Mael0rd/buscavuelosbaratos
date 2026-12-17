@@ -76,22 +76,23 @@ def test_parse_apify_skips_two_stops():
 
 
 # ---------- presupuesto ----------
-def test_budget_splits_month_across_days_and_hours():
+def test_budget_is_an_even_pace_over_30_days():
     v = verify.Verifier(conn(), CFG, NOW, providers=[Fake("serpapi", 250), Fake("apify", 1000)])
-    b = v.budget()  # 20 de noviembre: quedan 11 días → ~113,6/día → ~7 por hora (17 h activas)
+    b = v.budget()  # 1.250 cada 30 días → ~41,7 por día → 3 por hora (17 h activas)
     assert b["monthly"] == 1250 and b["used_month"] == 0
-    assert round(b["daily"]) == 114 and b["allowed_now"] == 7
+    assert round(b["daily"]) == 42 and b["allowed_now"] == 3
 
 
-def test_budget_counts_only_this_month_and_hour(monkeypatch):
+def test_budget_counts_last_30_days_and_this_hour(monkeypatch):
     c = conn()
     v = verify.Verifier(c, CFG, NOW, providers=[Fake("serpapi", 250)])
     for i in range(3):
         v._log("serpapi", 1, "ok")
-    c.execute("INSERT INTO verify_log VALUES ('2026-10-30T10:00:00Z','serpapi',1,'ok',NULL,NULL)")
+    c.execute("INSERT INTO verify_log VALUES ('2026-10-15T10:00:00Z','serpapi',1,'ok',NULL,NULL)")  # >30 días
+    c.execute("INSERT INTO verify_log VALUES ('2026-11-01T10:00:00Z','serpapi',1,'ok',NULL,NULL)")  # <30 días
     b = v.budget()
-    assert b["used_month"] == 3 and b["used_today"] == 3
-    assert b["allowed_now"] == max(0, 2 - 3) == 0  # 247/11 ≈ 22/día → 2 por hora, ya se usaron 3
+    assert b["used_month"] == 4 and b["used_today"] == 3
+    assert b["allowed_now"] == 0  # 250/30 ≈ 8/día → 1 por hora, ya se usaron 3
 
 
 # ---------- verificación ----------
@@ -137,7 +138,9 @@ def test_falls_back_to_apify_when_serpapi_quota_runs_out():
     assert v.ensure(save(c, slug="a")) == "ok" and apify.calls == 1
     assert v.exhausted("serpapi")
     v.ensure(save(c, slug="b"))
-    assert serp.calls == 1 and apify.calls == 2      # no vuelve a intentar SerpApi este mes
+    assert serp.calls == 1 and apify.calls == 2      # no vuelve a intentar SerpApi en 24 h
+    v.now = NOW + timedelta(hours=25)                 # al día siguiente lo prueba otra vez
+    assert not v.exhausted("serpapi")
 
 
 def test_no_providers_means_no_budget():
@@ -179,7 +182,7 @@ def test_rejected_is_skipped_and_next_is_tried(tg):
         def search(self, *a):
             self.calls += 1
             return {**ANS_OK, "price": 900.0, "level": "typical"} if self.calls == 1 else ANS_OK
-    v = verify.Verifier(c, CFG, NOW, providers=[Seq("serpapi", 250)])
+    v = verify.Verifier(c, CFG, NOW, providers=[Seq("serpapi", 5000)])
     telegram.publish(c, CFG, NOW, verifier=v)
     slugs = [r[0] for r in c.execute("SELECT d.slug FROM telegram_posts p JOIN deals d ON d.id=p.deal_id")]
     assert "mx1" not in slugs and "mx2" in slugs
@@ -233,7 +236,7 @@ def test_refresh_web_alternates_new_and_reverify():
         def search(self, o, d, dep, ret):
             self.calls += 1
             return ANS_OK
-    v = verify.Verifier(c, CFG, NOW, providers=[Rec("serpapi", 250)])
+    v = verify.Verifier(c, CFG, NOW, providers=[Rec("serpapi", 5000)])
     orig = v._verify
     v._verify = lambda d: order.append(d["slug"]) or orig(d)
     assert v.refresh_web() == {"reverificadas": 1, "nuevas": 1}
@@ -255,18 +258,16 @@ def test_reverify_does_not_starve_new_ones():
 
 
 def test_daily_cap_is_enforced_after_spending_today():
-    """13 de nov.: 243 gastadas antes de hoy + 81 hoy de 1250 → cupo de hoy ≈ 56: ya no queda."""
+    """Con 42 por día: si hoy ya se gastaron 45, no queda; mañana sí."""
     c = conn()
-    now = datetime(2026, 11, 13, 13, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 11, 13, 19, 0, tzinfo=timezone.utc)  # 1 p. m. en CR
     v = verify.Verifier(c, CFG, now, providers=[Fake("serpapi", 250), Fake("apify", 1000)])
-    rows = [("2026-11-12T15:00:00Z", "serpapi", 1, "ok", None, None)] * 243 \
-         + [("2026-11-13T09:00:00Z", "apify", 1, "ok", None, None)] * 81
-    c.executemany("INSERT INTO verify_log VALUES (?,?,?,?,?,?)", rows)
+    c.executemany("INSERT INTO verify_log VALUES (?,?,?,?,?,?)",
+                  [("2026-11-13T15:00:00Z", "apify", 1, "ok", None, None)] * 45)
     b = v.budget()
-    assert round(b["daily"]) == 56 and b["used_today"] == 81 and b["allowed_now"] == 0
-    # al día siguiente sí hay cupo de nuevo (≈ 926 / 17 días ≈ 54)
-    v.now = datetime(2026, 11, 14, 13, 0, tzinfo=timezone.utc)
-    assert round(v.budget()["daily"]) == 54 and v.budget()["allowed_now"] == 4
+    assert b["used_today"] == 45 and b["allowed_now"] == 0
+    v.now = datetime(2026, 11, 14, 19, 0, tzinfo=timezone.utc)
+    assert v.budget()["allowed_now"] == 3
 
 
 def test_reverification_that_finds_higher_price_ends_the_deal():
@@ -296,9 +297,9 @@ def test_google_low_is_enough_even_if_price_changed():
 
 def test_without_google_level_uses_15_percent():
     c = conn()
-    v = verify.Verifier(c, CFG, NOW, providers=[Fake("serpapi", 250, {"price": 160.0, "level": None, "low": None, "high": None})])
+    v = verify.Verifier(c, CFG, NOW, providers=[Fake("serpapi", 5000, {"price": 160.0, "level": None, "low": None, "high": None})])
     assert v.ensure(save(c, slug="a", price=140.0)) == "ok"          # +14%
-    v2 = verify.Verifier(c, CFG, NOW, providers=[Fake("serpapi", 250, {"price": 170.0, "level": None, "low": None, "high": None})])
+    v2 = verify.Verifier(c, CFG, NOW, providers=[Fake("serpapi", 5000, {"price": 170.0, "level": None, "low": None, "high": None})])
     assert v2.ensure(save(c, slug="b", price=140.0)) == "rechazada"  # +21%
 
 
@@ -324,3 +325,26 @@ def test_budget_uses_local_day_and_saves_it_for_the_day():
     tarde = datetime(2026, 11, 21, 1, 30, tzinfo=timezone.utc)  # 7:30 p. m. del 20 en CR
     b = verify.Verifier(c, cfg, tarde, providers=provs).budget()
     assert b["used_today"] == 2 and b["allowed_now"] >= 1
+
+
+def test_month_change_in_utc_does_not_burst():
+    """Regresión 1-dic-2026: a las 00:00 UTC (6 p. m. del 30-nov en CR) el cupo era 1.250 ÷ 1 día."""
+    c = conn()
+    v = verify.Verifier(c, CFG, datetime(2026, 11, 30, 23, 30, tzinfo=timezone.utc),
+                        providers=[Fake("serpapi", 250), Fake("apify", 1000)])
+    c.executemany("INSERT INTO verify_log VALUES (?,?,?,?,?,?)",
+                  [("2026-11-20T15:00:00Z", "apify", 1, "ok", None, None)] * 900)
+    v.now = datetime(2026, 12, 1, 0, 20, tzinfo=timezone.utc)
+    b = v.budget()
+    assert b["used_month"] == 900 and b["allowed_now"] <= 3
+
+
+def test_provider_without_quota_is_not_counted_as_budget():
+    c = conn()
+    v = verify.Verifier(c, CFG, NOW, providers=[Fake("serpapi", 250), Fake("apify", 1000)])
+    v._log("serpapi", 1, "quota")
+    v._log("apify", 1, "quota")
+    assert v.budget()["remaining"] == 0 and v.budget()["allowed_now"] == 0
+    v.now = NOW + timedelta(hours=25)
+    assert v.budget()["allowed_now"] > 0   # 24 h después se vuelve a intentar
+

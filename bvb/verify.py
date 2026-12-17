@@ -13,7 +13,6 @@ faltan), y cada hora usa una fracción de lo del día. Una verificación sirve
 para todos los canales (se guarda en la oferta por `cache_hours`).
 """
 import math
-from calendar import monthrange
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -210,27 +209,41 @@ class Verifier:
             f"SELECT COUNT(*) FROM verify_log WHERE result IN ({','.join('?' * len(SPENT))}) AND {where}",
             (*SPENT, *args)).fetchone()[0]
 
-    def _month(self) -> str:
-        return self.now.strftime("%Y-%m")
+    # El cupo se mide en una ventana MÓVIL de 30 días, no por mes del calendario:
+    # - SerpApi y Apify renuevan el cupo en la fecha de alta de cada cuenta (no el día 1);
+    #   con una ventana de 30 días nunca se pasa de `monthly` en ningún ciclo de facturación.
+    # - El 1-dic-2026 el mes cambió en UTC (6 p. m. del 30-nov en CR) mientras el día local
+    #   decía "queda 1 día": cupo de hoy = 1.250 ÷ 1 y se gastaron 231 en 3 corridas.
+    WINDOW_DAYS = 30
+    QUOTA_RETRY_HOURS = 24
+
+    def _since(self, days: float) -> str:
+        return iso(self.now - timedelta(days=days))
 
     def used_month(self, provider: str | None = None) -> int:
+        """Verificaciones gastadas en los últimos 30 días (por proveedor o en total)."""
         if provider:
-            return self._count("substr(ts,1,7)=? AND provider=?", (self._month(), provider))
-        return self._count("substr(ts,1,7)=?", (self._month(),))
+            return self._count("ts >= ? AND provider=?", (self._since(self.WINDOW_DAYS), provider))
+        return self._count("ts >= ?", (self._since(self.WINDOW_DAYS),))
 
     def exhausted(self, provider: str) -> bool:
+        """Sin cupo si el proveedor respondió "sin cupo" en las últimas 24 h (luego se vuelve a
+        probar una vez: su ciclo pudo renovarse) o si ya gastamos su `monthly` en 30 días.
+        Antes un "sin cupo" bloqueaba hasta el mes siguiente: del 11 al 17-dic no se verificó
+        nada y la web quedó sin ofertas."""
         p = next(x for x in self.providers if x.name == provider)
         quota_hit = self.conn.execute(
-            "SELECT 1 FROM verify_log WHERE result='quota' AND provider=? AND substr(ts,1,7)=? LIMIT 1",
-            (provider, self._month())).fetchone()
+            "SELECT 1 FROM verify_log WHERE result='quota' AND provider=? AND ts >= ? LIMIT 1",
+            (provider, self._since(self.QUOTA_RETRY_HOURS / 24))).fetchone()
         return bool(quota_hit) or self.used_month(provider) >= p.monthly
 
     def budget(self) -> dict:
+        live = [p for p in self.providers if not self.exhausted(p.name)]
         monthly = sum(p.monthly for p in self.providers)
         used = self.used_month()
-        remaining = max(0, monthly - used)
-        # El día y la hora se cuentan en la hora local de las redes (Costa Rica), no en UTC:
-        # en UTC el día cambiaba a las 6 p. m. de CR y el cupo se gastaba en la madrugada.
+        # Lo que de verdad se puede gastar: cupo de los proveedores que hoy responden
+        remaining = sum(max(0, p.monthly - self.used_month(p.name)) for p in live)
+        # El día y la hora se cuentan en la hora local de las redes (Costa Rica), no en UTC.
         q = self.cfg["social"]["quiet_hours"]
         try:
             tz = ZoneInfo(self.cfg["social"].get("timezone") or "UTC")
@@ -239,25 +252,19 @@ class Verifier:
         local = self.now.astimezone(tz)
         day0 = local.replace(hour=0, minute=0, second=0, microsecond=0)
         hour0 = local.replace(minute=0, second=0, microsecond=0)
-        days_left = monthrange(local.year, local.month)[1] - local.day + 1
         used_today = self._count("ts >= ? AND ts < ?", (iso(day0), iso(day0 + timedelta(days=1))))
         used_hour = self._count("ts >= ? AND ts < ?", (iso(hour0), iso(hour0 + timedelta(hours=1))))
-        # Cupo de HOY = lo que quedaba al empezar el día ÷ días que faltan (incluido hoy).
-        # (Antes se sumaba lo gastado hoy DESPUÉS de dividir, y el tope diario nunca se
-        # alcanzaba: cada verificación bajaba el cupo solo 1/días_restantes. Así se
-        # agotaron las 250 de SerpApi el 13 de noviembre.)
-        daily = (remaining + used_today) / days_left if days_left else 0
+        # Ritmo fijo: el cupo de 30 días repartido parejo (1.250 → ~41,7 por día). Nunca se
+        # "pone al día" gastando de golpe lo que no se usó.
+        daily = monthly / self.WINDOW_DAYS
         active = 24 - ((q[1] - q[0]) % 24) if q[0] != q[1] else 24
-        # Se reparte SOLO en las horas en que se publica en redes: de noche casi no se
-        # verifica (night_per_hour, por defecto 0), porque una verificación dura 3 h y
-        # de noche no se puede publicar. Antes ~la mitad del cupo se iba de madrugada
-        # y de día no quedaba nada para las redes.
+        # Se reparte SOLO en las horas en que se publica en redes (de noche, night_per_hour).
         start, end = q
         quiet = (local.hour >= start or local.hour < end) if start > end else (start <= local.hour < end)
         hour_cap = int(self.vcfg.get("night_per_hour", 0)) if quiet else max(1, math.ceil(daily / active))
         allowed = max(0, min(hour_cap - used_hour, math.floor(daily) - used_today, remaining))
         return {"monthly": monthly, "used_month": used, "daily": round(daily, 1),
-                "used_today": used_today, "allowed_now": allowed}
+                "used_today": used_today, "allowed_now": allowed, "remaining": remaining}
 
     def _log(self, provider, deal_id, result, price=None, level=None):
         self.conn.execute("INSERT INTO verify_log VALUES (?,?,?,?,?,?)",
@@ -370,5 +377,7 @@ class Verifier:
     def summary(self) -> str:
         b = self.budget()
         per = ", ".join(f"{p.name} {self.used_month(p.name)}/{p.monthly}" for p in self.providers) or "sin proveedores"
-        return (f"Verificación: este mes {b['used_month']}/{b['monthly']} ({per}) · hoy {b['used_today']}"
+        off = [p.name for p in self.providers if self.exhausted(p.name)]
+        return (f"Verificación: últimos 30 días {b['used_month']}/{b['monthly']} ({per})"
+                f"{' · sin cupo: ' + ', '.join(off) if off else ''} · hoy {b['used_today']}"
                 f"/{b['daily']:.0f} · esta corrida {self.run_stats}")
